@@ -38,6 +38,25 @@ pub fn sg_set(h: u64, what: u32, v: i32) {
     let _ = std.hot.try_box_put<Game>(h, move g)
 }
 
+/// Copies the running game into `out` (dir 0) or replaces it with the one in there (dir 1). Returns its length.
+@export("sg_state")
+pub fn sg_state(h: u64, dir: u32, mut out: [f32]) -> u32 {
+    let .Some(g) = std.hot.try_box_take<Game>(h) else { return 0 }
+    let n: u32 = 0
+    if dir == 0 { n = g.save(mut out).to_u32() } else { g.restore(out) }
+    let _ = std.hot.try_box_put<Game>(h, move g)
+    n
+}
+
+/// Paints every texture, sprite and weapon from scratch, for the comparison. Returns one pixel so nothing is skipped.
+@export("sg_art")
+pub fn sg_art(i: u32) -> u32 {
+    let a: Vec<u32> = make_textures()
+    let b: Vec<u32> = make_sprites()
+    let c: Vec<u32> = make_guns()
+    a[i.to_u64()] ^ b[i.to_u64()] ^ c[i.to_u64()]
+}
+
 /// Fills mono 22050 Hz samples: effect `id`, or the tune when `id` is 100. Returns the length.
 @export("sg_sound")
 pub fn sg_sound(id: u32, mut out: [f32]) -> u32 { if id == 100 { tune(mut out) } else { effect(id, mut out) } }

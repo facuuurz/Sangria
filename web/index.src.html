@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Sangría</title>
-<meta name="claude:search" content="Sangría is a first person shooter in the style of 1992 PC games. You clear a wine cellar full of vampires with a champagne bottle that fires corks, across three levels and a boss. Pixel art, dark cellar, wine glass as the health bar. Retro FPS, raycaster, browser game, written in the Blood language and compiled to WebAssembly.">
+<meta name="claude:search" content="Sangría is a first person shooter in the style of 1992 PC games. You clear a wine cellar full of vampires with a champagne bottle that fires corks, across three levels and a boss. The same game runs in two languages, Blood and JavaScript, which you can swap while playing and compare side by side. Pixel art, dark cellar, wine glass as the health bar. Retro FPS, raycaster, browser game, language benchmark.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&display=swap">
 <style>
@@ -12,14 +12,15 @@
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.35 "Pixelify Sans",ui-monospace,monospace;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 main{height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
-#stage{position:relative;aspect-ratio:8/5;width:min(100%,calc((100dvh - 78px)*1.6));flex:none}
+#stage{position:relative;aspect-ratio:8/5;width:min(100%,calc((100dvh - 118px)*1.6));flex:none}
 canvas{display:block;width:100%;height:100%;image-rendering:pixelated;background:#000;cursor:crosshair;outline:0}
-footer{display:flex;justify-content:space-between;align-items:center;gap:6px 18px;width:min(100%,calc((100dvh - 78px)*1.6));color:var(--soft)}
+footer{display:flex;justify-content:space-between;align-items:center;gap:6px 18px;width:min(100%,calc((100dvh - 118px)*1.6));color:var(--soft)}
 footer p{margin:0;font-size:15px}#made,nav button{white-space:nowrap}
 canvas:focus-visible{outline:0}
-@media(max-width:900px){footer{flex-wrap:wrap}#stage,footer{width:min(100%,calc((100dvh - 130px)*1.6))}}
+footer{flex-wrap:wrap}#keys{flex:1 0 100%}
+@media(max-width:900px){#stage,footer{width:min(100%,calc((100dvh - 130px)*1.6))}}
 footer b{color:var(--gold);font-weight:700}
-nav{display:flex;gap:8px}
+nav{display:flex;flex-wrap:wrap;gap:8px}nav>*,#two button{flex:none}
 button,.go{font:inherit;color:var(--ink);background:var(--wood);border:2px solid #6e3c1e;min-height:44px;padding:0 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 button:hover,.go:hover{border-color:var(--gold)}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -36,9 +37,15 @@ button:hover,.go:hover{border-color:var(--gold)}
  #swap{right:calc(122px + env(safe-area-inset-right));bottom:calc(64px + env(safe-area-inset-bottom));width:60px;height:60px;padding:0}
  #stick{position:absolute;width:112px;height:112px;margin:-56px;border:2px solid #f8e8c855;border-radius:50%;display:none}
  #stick i{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%;background:#f8e8c888}
- @media(orientation:portrait){main{justify-content:flex-start}#hint{display:block!important}}
- @media(orientation:landscape){#stage{width:min(100%,calc((100dvh - 16px)*1.6))}footer{position:fixed;left:0;top:0;width:auto;flex-direction:column;align-items:flex-start;padding:8px}footer p{display:none}nav{flex-direction:column}nav button{width:92px;padding:0 4px;font-size:14px;line-height:1.1;white-space:normal;opacity:.75}}
+ @media(orientation:portrait){main{justify-content:flex-start}nav button{padding:0 11px}#hint{display:block!important}}
+ @media(orientation:landscape){#stage{width:min(100%,calc((100dvh - 16px)*1.6))}footer{position:fixed;left:0;top:0;width:auto;flex-direction:column;align-items:flex-start;padding:8px}footer p{display:none}nav{flex-direction:column;flex-wrap:nowrap}#two{width:92px}#made{font-size:12px}nav button{width:92px;padding:0 4px;font-size:14px;line-height:1.1;white-space:normal;opacity:.75}#two button{width:46px;min-width:0;padding:0}}
 }
+#two{display:inline-flex;border:2px solid #6e3c1e;background:var(--bg)}#two button{border:0;background:none;color:var(--soft);min-height:40px;padding:0 12px}#two [aria-pressed=true]{color:#fff;background:var(--wine)}#two #bj[aria-pressed=true]{background:#f7df1e;color:#1a1400}
+#cmp{position:fixed;inset:0;display:grid;place-items:center;background:#0b0407d9;padding:14px;overflow:auto;z-index:3}
+#cmp>div{width:min(100%,600px);background:#22100f;border:2px solid #6e3c1e;padding:20px 22px}
+#cmp h2{margin:0 0 10px;font-size:26px;line-height:1.12;text-wrap:balance}#cmp h3{margin:14px 0 4px;font-size:16px;font-weight:500;color:var(--soft)}
+.r{display:grid;grid-template-columns:54px minmax(0,1fr) 84px;gap:10px;align-items:center;line-height:1.5}.r i{display:block;height:14px;background:var(--wine)}.r.j i{background:#f7df1e}.r b{text-align:right;font-weight:500}
+#cmp p{margin:14px 0;font-size:15px;color:var(--soft)}
 #hint{display:none;color:var(--soft);text-align:center;margin:0}
 </style>
 </head>
@@ -52,27 +59,56 @@ button:hover,.go:hover{border-color:var(--gold)}
  <footer>
   <p id="keys"></p>
   <p id="made"></p>
-  <nav><button id="lang"></button><button id="mute"></button><button id="full"></button></nav>
+  <nav><span id="two"><button id="bj">JS</button><button id="bb">Blood</button></span><button id="vs"></button><button id="lang"></button><button id="mute"></button><button id="full"></button></nav>
  </footer>
  <p id="hint"></p>
 </main>
+<div id="cmp" role="dialog" aria-modal="true" aria-labelledby="ct" hidden><div><h2 id="ct"></h2><div id="cr"></div><p id="cn"></p><button id="cx"></button></div></div>
 <div id="pad"><div id="stick"><i></i></div><button id="swap"></button><button id="fire"></button></div>
 <script>
+__JS__
+</script>
+<script>
 {
-// The whole game is this one gzipped WebAssembly module, built from the .blood files.
-const WASM='__WASM__',KB='__KB__';
+// The Blood version is this one gzipped WebAssembly module. The JavaScript version is the script above.
+const WASM='__WASM__',FACT=__FACT__;
 // Put the address of the published game here and it joins the share text.
-const SITE='';
+const SITE='https://sangria-gamma.vercel.app';
 const $=i=>document.getElementById(i),cv=$('c'),cx=cv.getContext('2d',{alpha:false});
 const keep=(k,v)=>{try{if(v===undefined)return localStorage.getItem('sangria-'+k);localStorage.setItem('sangria-'+k,v)}catch{return null}};
-const T={es:{keys:'<b>WASD</b> moverse · <b>Mouse</b> mirar y disparar · <b>1</b> <b>2</b> botellas · <b>M</b> mapa',made:`<b>${KB} KB</b>, hecho en Blood`,on:'Sonido',off:'Sin sonido',full:'Pantalla completa',other:'EN',fire:'Fuego',swap:'1·2',pause:'Pausa<small>Tocá para seguir</small>',share:'Compartir en X',hint:'Izquierda: moverse. Derecha: mirar.',bad:'Tu navegador no pudo cargar el juego.'},
-en:{keys:'<b>WASD</b> move · <b>Mouse</b> look and fire · <b>1</b> <b>2</b> bottles · <b>M</b> map',made:`<b>${KB} KB</b>, written in Blood`,on:'Sound',off:'Muted',full:'Full screen',other:'ES',fire:'Fire',swap:'1·2',pause:'Paused<small>Tap to go on</small>',share:'Share on X',hint:'Left side: move. Right side: look.',bad:'Your browser could not load the game.'}};
+const T={es:{keys:'<b>WASD</b> moverse · <b>Mouse</b> mirar y disparar · <b>1</b> <b>2</b> botellas · <b>M</b> mapa · <b>B</b> cambia de lenguaje',ms:'ms por cuadro',vs:'Comparar',close:'Volver al juego',wait:'Midiendo…',tie:'empatan',row:['Un cuadro completo: reglas y 64.000 píxeles','Pintar todas las texturas y vampiros','Componer la música','Peso, comprimido','Líneas de código'],note:'Es el mismo juego en los dos lenguajes, traducido línea por línea de Blood a JS. Medido recién, en tu máquina.',on:'Sonido',off:'Sin sonido',full:'Pantalla',other:'EN',fire:'Fuego',swap:'1·2',pause:'Pausa<small>Tocá para seguir</small>',share:'Compartir en X',hint:'Izquierda: moverse. Derecha: mirar.',bad:'Tu navegador no pudo cargar el juego.'},
+en:{keys:'<b>WASD</b> move · <b>Mouse</b> look and fire · <b>1</b> <b>2</b> bottles · <b>M</b> map · <b>B</b> swaps language',ms:'ms per frame',vs:'Compare',close:'Back to the game',wait:'Measuring…',tie:'tie',row:['One full frame: rules and 64,000 pixels','Painting every texture and vampire','Composing the music','Size, compressed','Lines of code'],note:'It is the same game in both languages, translated line by line from Blood to JS. Measured just now, on your machine.',on:'Sound',off:'Muted',full:'Full screen',other:'ES',fire:'Fire',swap:'1·2',pause:'Paused<small>Tap to go on</small>',share:'Share on X',hint:'Left side: move. Right side: look.',bad:'Your browser could not load the game.'}};
 let lang=keep('lang')||(/^(es|gl|ca|pt)/i.test(navigator.language)?'es':'en'),mute=keep('mute')==='1';
-let e,h,ptr,img,ac,gain,song,snd={},keys=0,tap=0,turn=0,mx=0,my=0,paused=false,last=0,state=0,edge=0,wep=1;
+let e,h,ptr,sp,js,jimg,jout,brain=keep('brain')==='js'?'js':'blood',halt=false,sum=0,cnt=0,img,ac,gain,song,snd={},keys=0,tap=0,turn=0,mx=0,my=0,paused=false,last=0,state=0,edge=0,wep=1;
 const FIRE=64,START=1024,CODE={KeyW:1,ArrowUp:1,KeyS:2,ArrowDown:2,KeyA:4,KeyD:8,ArrowLeft:16,ArrowRight:32,KeyQ:16,KeyE:32,Space:64,ControlLeft:64,Digit1:128,Digit2:256,KeyM:512,Tab:512,Enter:1024};
 const coarse=matchMedia('(pointer:coarse)').matches;
-function words(){const t=T[lang];document.documentElement.lang=lang;$('keys').innerHTML=t.keys;$('made').innerHTML=t.made;$('mute').textContent=mute?t.off:t.on;$('full').textContent=t.full;$('lang').textContent=t.other;$('fire').textContent=t.fire;$('swap').textContent=t.swap;$('over').innerHTML='<span>'+t.pause+'</span>';$('share').textContent=t.share;$('hint').textContent=t.hint;if(e)e.sg_set(h,0,lang==='en'?1:0)}
+function words(){const t=T[lang];document.documentElement.lang=lang;$('keys').innerHTML=t.keys;$('vs').textContent=t.vs;$('cx').textContent=t.close;$('cn').textContent=t.note;look();$('mute').textContent=mute?t.off:t.on;$('full').textContent=t.full;$('lang').textContent=t.other;$('fire').textContent=t.fire;$('swap').textContent=t.swap;$('over').innerHTML='<span>'+t.pause+'</span>';$('share').textContent=t.share;$('hint').textContent=t.hint;if(e){e.sg_set(h,0,lang==='en'?1:0);js.en_lang=lang==='en'}}
+const num=(x,d)=>x.toLocaleString(lang==='es'?'es-AR':'en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+function look(ms){$('bj').setAttribute('aria-pressed',brain==='js');$('bb').setAttribute('aria-pressed',brain==='blood');$('made').innerHTML=ms?`<b>${num(ms,2)}</b> ${T[lang].ms}`:''}
 words();
+// ---- Two languages, one game: the running state is copied across as a list of numbers ----
+const LEN=90000,flat=()=>new Float32Array(e.memory.buffer,sp,LEN);
+function swap(to){if(!e||to===brain)return;if(to==='js'){e.sg_state(h,0,sp,LEN);loadGame(js,flat());js.zb.fill(0)}else{saveGame(js,flat());e.sg_state(h,1,sp,LEN)}brain=to;keep('brain',to);sum=cnt=0;look();cv.focus()}
+const info=k=>brain==='blood'?e.sg_info(h,k):[js.state,js.level,js.score,js.all_kills,js.all_kill_n,js.total|0,js.diff][k];
+function choose(d){if(brain==='blood')e.sg_set(h,1,d);else if(js.state===0)js.diff=d}
+const rest=()=>new Promise(r=>setTimeout(r,20)),mid=a=>a.sort((x,y)=>x-y)[a.length>>1];
+async function compare(){
+ if(!e||halt)return;halt=true;keys=0;if(ac)ac.suspend();if(document.pointerLockElement)document.exitPointerLock();
+ const t=T[lang];$('cmp').hidden=false;$('ct').textContent=t.wait;$('cr').textContent='';$('cx').focus();await rest();await rest();
+ // Both start from the same saved moment of level two and get the same input.
+ const g=Game.create(5),at=new Float32Array(LEN),q=e.sg_open(5,0),o=new Uint32Array(64000),F=60,au=new Float32Array(360000),p=e.blood_alloc(1440000,16)>>>0;
+ g.level=1;g.diff=0;g.enter(1);saveGame(g,at);
+ const run=[[()=>{loadGame(g,at)},()=>{for(let i=0;i<F;i++){g.ev=0;g.step(new Input(i%14<7?65:1,0,0,.012,1/60));g.draw(o)}},()=>{flat().set(at);e.sg_state(q,1,sp,LEN)},()=>{for(let i=0;i<F;i++)e.sg_frame(q,i%14<7?65:1,0,0,.012,1/60,ptr,64000)},F,11],
+  [null,()=>{make_textures();make_sprites();make_guns()},null,()=>e.sg_art(5),1,9],[null,()=>tune(au),null,()=>e.sg_sound(100,p,360000),1,5]],M=[];
+ for(const[a,j,b,w,k,n]of run){const J=[],B=[];for(let r=-1;r<n;r++)for(const s of r&1?[1,0]:[0,1]){(s?b:a)?.();const t0=performance.now();(s?w:j)();const d=(performance.now()-t0)/k;if(r>=0)(s?B:J).push(d);await rest()}M.push([mid(J),mid(B)])}
+ e.blood_free(p,1440000);
+ const rows=[...M.map(([a,b])=>[a,b,'ms']),[FACT.jk,FACT.bk,'KB'],[FACT.jl,FACT.bl,'']],x=([a,b])=>num(Math.max(a,b)/Math.min(a,b),1)+'×',w=([a,b])=>Math.max(a,b)/Math.min(a,b)<1.15?'':a<b?'JS':'Blood',es=lang==='es';
+ const one=(r,z)=>w(r)?(es?`${z}, ${w(r)} es ${x(r)} más rápido`:`${z}, ${w(r)} is ${x(r)} faster`):`${z}, ${t.tie}`;
+ $('ct').textContent=es?`${one(M[0],'Jugando')}. ${one(M[2],'Componiendo la música')}.`:`${one(M[0],'Playing')}. ${one(M[2],'Composing the music')}.`;
+ $('cr').innerHTML=rows.map(([a,b,u],i)=>{const m=Math.max(a,b),f=v=>num(v,u==='ms'?(v<10?2:1):u?1:0)+(u?' '+u:'');return`<h3>${t.row[i]}</h3><div class="r j"><span>JS</span><i style="width:${a/m*100}%"></i><b>${f(a)}</b></div><div class="r"><span>Blood</span><i style="width:${b/m*100}%"></i><b>${f(b)}</b></div>`}).join('');
+}
+function back(){$('cmp').hidden=true;halt=false;last=0;sum=cnt=0;if(state===1)pause(true);else if(ac)ac.resume();cv.focus()}
+$('cx').onclick=back;$('vs').onclick=compare;$('bj').onclick=()=>swap('js');$('bb').onclick=()=>swap('blood');
 function sound(){
  if(ac){if(ac.state==='suspended')ac.resume().catch(()=>{});return}
  const A=window.AudioContext||window.webkitAudioContext;if(!A)return;
@@ -88,26 +124,28 @@ function grab(){if(coarse||!cv.requestPointerLock)return;try{const r=cv.requestP
 function pads(){let k=0;const g=(navigator.getGamepads?navigator.getGamepads():[])||[];for(const p of g)if(p&&p.connected){const d=v=>Math.abs(v)<.18?0:v;return{x:d(p.axes[0]||0),y:-d(p.axes[1]||0),t:d(p.axes[2]||0)*.055,k:(p.buttons[7]?.pressed||p.buttons[0]?.pressed?FIRE:0)|(p.buttons[4]?.pressed?128:0)|(p.buttons[5]?.pressed?256:0)}}return{x:0,y:0,t:0,k}}
 function frame(now){
  requestAnimationFrame(frame);
- if(paused)return;
+ if(paused||halt)return;
  const dt=last?Math.min((now-last)/1000,.05):.016;last=now;
- const g=pads(),ev=e.sg_frame(h,(keys|tap|g.k)>>>0,mx+g.x,my+g.y,turn+g.t+edge*dt*3,dt,ptr,64000)>>>0;
+ const g=pads(),k=(keys|tap|g.k)>>>0,x=mx+g.x,y=my+g.y,r=turn+g.t+edge*dt*3,t0=performance.now();let ev;
+ if(brain==='blood')ev=e.sg_frame(h,k,x,y,r,dt,ptr,64000)>>>0;else{js.ev=0;js.step(new Input(k,x,y,r,dt));js.draw(jout);ev=js.ev}
+ sum+=performance.now()-t0;if(++cnt===40){look(sum/cnt);sum=cnt=0}
  turn=0;tap=0;
  if(img.data.buffer!==e.memory.buffer)img=new ImageData(new Uint8ClampedArray(e.memory.buffer,ptr,256000),320,200);
- cx.putImageData(img,0,0);
+ cx.putImageData(brain==='blood'?img:jimg,0,0);
  if(ev)play(ev);
- const s=e.sg_info(h,0);
+ const s=info(0);
  if(s!==state){state=s;if(s===4)won();else $('share').hidden=true;if(s!==1&&document.pointerLockElement)document.exitPointerLock()}
 }
 function won(){
- const s=e.sg_info(h,5),c=Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),p=e.sg_info(h,2);
- const t=lang==='es'?`Limpié la bodega de SANGRÍA en ${c}, con ${p} puntos.\n\nUn shooter estilo 1992 en ${KB} KB, hecho en Blood 🍷🧛`:`I cleared the cellar in SANGRÍA in ${c}, scoring ${p}.\n\nA 1992-style shooter in ${KB} KB, written in Blood 🍷🧛`;
+ const s=info(5),c=Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),p=info(2);
+ const t=lang==='es'?`Limpié la bodega de SANGRÍA en ${c}, con ${p} puntos.\n\nUn shooter estilo 1992 hecho en Blood y en JavaScript 🍷🧛`:`I cleared the cellar in SANGRÍA in ${c}, scoring ${p}.\n\nA 1992-style shooter written in Blood and in JavaScript 🍷🧛`;
  $('share').href='https://x.com/intent/post?text='+encodeURIComponent(t+(SITE?'\n'+SITE:''));$('share').hidden=false;
 }
 // Title rows can be tapped; anywhere else starts.
 function press(ev){
  sound();cv.focus();
- if(state===0){const r=cv.getBoundingClientRect(),y=(ev.clientY-r.top)/r.height*200,x=(ev.clientX-r.left)/r.width*320,row=Math.floor((y-126)/13);
-  if(row>=0&&row<3&&x>70&&x<250&&row!==e.sg_info(h,6)){e.sg_set(h,1,row);return false}}
+ if(state===0){const r=cv.getBoundingClientRect(),y=(ev.clientY-r.top)/r.height*200,x=(ev.clientX-r.left)/r.width*320,row=Math.floor((y-132)/12);
+  if(row>=0&&row<3&&x>70&&x<250&&row!==info(6)){choose(row);return false}}
  if(state!==1){tap|=START;if(state!==4)grab();return false}
  return true;
 }
@@ -118,7 +156,7 @@ addEventListener('mousemove',ev=>{if(coarse||paused||state!==1)return;const lock
  if(lock)edge=0;else{const r=cv.getBoundingClientRect(),q=(ev.clientX-r.left)/r.width;edge=q<.14?-1:q>.86?1:0}});
 cv.addEventListener('wheel',ev=>{ev.preventDefault();wep=ev.deltaY>0?2:1;tap|=wep===1?128:256},{passive:false});
 document.addEventListener('pointerlockchange',()=>{edge=0;if(!document.pointerLockElement&&state===1)pause(true)});
-addEventListener('keydown',ev=>{const k=CODE[ev.code];if(ev.code==='Escape'||ev.code==='KeyP'){pause(!paused);return}if(!k||ev.metaKey||ev.altKey||(ev.ctrlKey&&ev.code!=='ControlLeft'))return;if(ev.target.closest&&ev.target.closest('nav,#share,#over')&&(k===START||k===FIRE))return;ev.preventDefault();if(paused)return;sound();keys|=k;if(k===128)wep=1;if(k===256)wep=2});
+addEventListener('keydown',ev=>{const k=CODE[ev.code];if(halt){if(ev.code==='Escape')back();return}if(ev.code==='KeyB'&&!ev.repeat&&!ev.ctrlKey&&!ev.metaKey){swap(brain==='js'?'blood':'js');return}if(ev.code==='Escape'||ev.code==='KeyP'){pause(!paused);return}if(!k||ev.metaKey||ev.altKey||(ev.ctrlKey&&ev.code!=='ControlLeft'))return;if(ev.target.closest&&ev.target.closest('nav,#share,#over')&&(k===START||k===FIRE))return;ev.preventDefault();if(paused)return;sound();keys|=k;if(k===128)wep=1;if(k===256)wep=2});
 addEventListener('keyup',ev=>{const k=CODE[ev.code];if(k)keys&=~k});
 addEventListener('blur',()=>pause(true));document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
 $('over').onclick=()=>{pause(false);grab()};
@@ -128,7 +166,7 @@ $('full').onclick=()=>{const d=document;d.fullscreenElement?d.exitFullscreen():d
 if(!document.documentElement.requestFullscreen)$('full').hidden=true;
 // Touch: the left half is a stick, the right half turns the view.
 let mv=null,lk=null;const st=$('stick'),nub=st.firstChild;
-const away=t=>t.closest&&t.closest('button,a');
+const away=t=>t.closest&&t.closest('button,a,#cmp');
 addEventListener('touchstart',ev=>{for(const t of ev.changedTouches){if(away(t.target))continue;ev.preventDefault();if(paused)continue;if(state!==1){press(t);continue}
  if(t.clientX<innerWidth/2&&!mv){mv={id:t.identifier,x:t.clientX,y:t.clientY};st.style.cssText=`display:block;left:${t.clientX}px;top:${t.clientY}px`}else if(!lk)lk={id:t.identifier,x:t.clientX}}},{passive:false});
 addEventListener('touchmove',ev=>{for(const t of ev.changedTouches){if(mv&&t.identifier===mv.id){const x=(t.clientX-mv.x)/48,y=(t.clientY-mv.y)/48,l=Math.max(1,Math.hypot(x,y));mx=x/l;my=-y/l;nub.style.transform=`translate(${mx*40}px,${-my*40}px)`}
@@ -144,7 +182,8 @@ $('swap').addEventListener('touchstart',ev=>{ev.preventDefault();wep=3-wep;tap|=
  const raw=Uint8Array.from(atob(WASM),c=>c.charCodeAt(0));
  const bytes=await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
  e=(await WebAssembly.instantiate(bytes,{})).instance.exports;e.__wasm_call_ctors?.();
- h=e.sg_open((Math.random()*2**31)|0,lang==='en'?1:0);ptr=e.blood_alloc(256000,16)>>>0;
+ h=e.sg_open((Math.random()*2**31)|0,lang==='en'?1:0);ptr=e.blood_alloc(256000,16)>>>0;sp=e.blood_alloc(LEN*4,16)>>>0;
+ js=Game.create((Math.random()*2**31)|0);js.en_lang=lang==='en';jimg=new ImageData(320,200);jout=new Uint32Array(jimg.data.buffer);
  img=new ImageData(new Uint8ClampedArray(e.memory.buffer,ptr,256000),320,200);
  requestAnimationFrame(frame);
 })().catch(x=>{console.error(x);$('over').hidden=false;$('over').textContent=T[lang].bad});

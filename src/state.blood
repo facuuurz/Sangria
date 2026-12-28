@@ -1,0 +1,331 @@
+/// The whole running game as a list of numbers, to hand it over to the JavaScript version and back.
+/// Written by tools/tojs.py.
+namespace sg
+
+pub fn Game.save(g: Game, mut out: [f32]) -> u64 {
+    let p: u64 = 0
+    for i: u64 in 0..1024 { out[p + i] = g.map[i].to_u32().to_f32() }
+    p += 1024
+    for i: u64 in 0..1024 { out[p + i] = g.open[i] }
+    p += 1024
+    for i: u64 in 0..1024 { out[p + i] = g.hold[i] }
+    p += 1024
+    for i: u64 in 0..1024 { out[p + i] = if g.seen[i] { 1.0 } else { 0.0 } }
+    p += 1024
+    for i: u64 in 0..1024 { out[p + i] = g.flow[i].to_f32() }
+    p += 1024
+    for i: u64 in 0..16384 { out[p + i] = g.light[i] }
+    p += 16384
+    for i: u64 in 0..65536 { out[p + i] = g.stain[i].to_u32().to_f32() }
+    p += 65536
+    out[p] = g.en.len().to_f32()
+    p += 1
+    for i in 0..g.en.len() {
+        let v: Enemy = g.en[i]
+        out[p + 0] = v.kind.to_f32()
+        out[p + 1] = v.x
+        out[p + 2] = v.y
+        out[p + 3] = v.hp.to_f32()
+        out[p + 4] = v.act.to_f32()
+        out[p + 5] = v.t
+        out[p + 6] = v.cool
+        out[p + 7] = v.anim
+        out[p + 8] = v.phase.to_f32()
+        p += 9
+    }
+    out[p] = g.it.len().to_f32()
+    p += 1
+    for i in 0..g.it.len() {
+        let v: Item = g.it[i]
+        out[p + 0] = v.spr.to_f32()
+        out[p + 1] = v.x
+        out[p + 2] = v.y
+        out[p + 3] = if v.on { 1.0 } else { 0.0 }
+        p += 4
+    }
+    out[p] = g.bo.len().to_f32()
+    p += 1
+    for i in 0..g.bo.len() {
+        let v: Bolt = g.bo[i]
+        out[p + 0] = v.x
+        out[p + 1] = v.y
+        out[p + 2] = v.vx
+        out[p + 3] = v.vy
+        out[p + 4] = v.life
+        out[p + 5] = v.dmg.to_f32()
+        p += 6
+    }
+    out[p] = g.ba.len().to_f32()
+    p += 1
+    for i in 0..g.ba.len() {
+        let v: Barrel = g.ba[i]
+        out[p + 0] = v.x
+        out[p + 1] = v.y
+        out[p + 2] = v.fuse
+        out[p + 3] = if v.on { 1.0 } else { 0.0 }
+        p += 4
+    }
+    out[p] = g.sp.len().to_f32()
+    p += 1
+    for i in 0..g.sp.len() {
+        let v: Speck = g.sp[i]
+        out[p + 0] = v.x
+        out[p + 1] = v.y
+        out[p + 2] = v.z
+        out[p + 3] = v.vx
+        out[p + 4] = v.vy
+        out[p + 5] = v.vz
+        out[p + 6] = v.life
+        out[p + 7] = (v.col & 0xffffff).to_f32()
+        p += 8
+    }
+    out[p] = g.bm.len().to_f32()
+    p += 1
+    for i in 0..g.bm.len() {
+        let v: Spot = g.bm[i]
+        out[p + 0] = v.x
+        out[p + 1] = v.y
+        out[p + 2] = v.t
+        p += 3
+    }
+    out[p] = g.px
+    p += 1
+    out[p] = g.py
+    p += 1
+    out[p] = g.pa
+    p += 1
+    out[p] = g.vx
+    p += 1
+    out[p] = g.vy
+    p += 1
+    out[p] = g.hp.to_f32()
+    p += 1
+    out[p] = g.ammo.to_f32()
+    p += 1
+    out[p] = if g.mag { 1.0 } else { 0.0 }
+    p += 1
+    out[p] = g.wep.to_f32()
+    p += 1
+    out[p] = if g.key { 1.0 } else { 0.0 }
+    p += 1
+    out[p] = g.cool
+    p += 1
+    out[p] = g.kick
+    p += 1
+    out[p] = g.bob
+    p += 1
+    out[p] = g.shake
+    p += 1
+    out[p] = g.red
+    p += 1
+    out[p] = g.gold
+    p += 1
+    out[p] = g.muzzle
+    p += 1
+    out[p] = g.state.to_f32()
+    p += 1
+    out[p] = g.t
+    p += 1
+    out[p] = g.clock
+    p += 1
+    out[p] = g.level.to_f32()
+    p += 1
+    out[p] = g.diff.to_f32()
+    p += 1
+    out[p] = if g.en_lang { 1.0 } else { 0.0 }
+    p += 1
+    out[p] = g.score.to_f32()
+    p += 1
+    out[p] = g.time
+    p += 1
+    out[p] = g.total
+    p += 1
+    out[p] = g.kills.to_f32()
+    p += 1
+    out[p] = g.kill_n.to_f32()
+    p += 1
+    out[p] = g.found.to_f32()
+    p += 1
+    out[p] = g.loot_n.to_f32()
+    p += 1
+    out[p] = g.secret.to_f32()
+    p += 1
+    out[p] = g.all_kills.to_f32()
+    p += 1
+    out[p] = g.all_kill_n.to_f32()
+    p += 1
+    out[p] = g.s_hp.to_f32()
+    p += 1
+    out[p] = g.s_ammo.to_f32()
+    p += 1
+    out[p] = if g.s_mag { 1.0 } else { 0.0 }
+    p += 1
+    out[p] = g.s_score.to_f32()
+    p += 1
+    out[p] = g.msg.to_f32()
+    p += 1
+    out[p] = g.msg_t
+    p += 1
+    out[p] = (g.ev >> 16).to_f32()
+    out[p + 1] = (g.ev & 0xffff).to_f32()
+    p += 2
+    out[p] = (g.prev >> 16).to_f32()
+    out[p + 1] = (g.prev & 0xffff).to_f32()
+    p += 2
+    out[p] = (g.rng >> 16).to_f32()
+    out[p + 1] = (g.rng & 0xffff).to_f32()
+    p += 2
+    out[p] = g.flow_at.to_f32()
+    p += 1
+    out[p] = if g.showmap { 1.0 } else { 0.0 }
+    p += 1
+    p
+}
+
+pub fn Game.restore(mut g: Game, s: [f32]) {
+    let p: u64 = 0
+    for i: u64 in 0..1024 { g.map[i] = s[p + i].to_u32().to_u8() }
+    p += 1024
+    for i: u64 in 0..1024 { g.open[i] = s[p + i] }
+    p += 1024
+    for i: u64 in 0..1024 { g.hold[i] = s[p + i] }
+    p += 1024
+    for i: u64 in 0..1024 { g.seen[i] = s[p + i] != 0.0 }
+    p += 1024
+    for i: u64 in 0..1024 { g.flow[i] = s[p + i].to_i32() }
+    p += 1024
+    for i: u64 in 0..16384 { g.light[i] = s[p + i] }
+    p += 16384
+    for i: u64 in 0..65536 { g.stain[i] = s[p + i].to_u32().to_u8() }
+    p += 65536
+    let n_en: u64 = s[p].to_u64()
+    p += 1
+    g.en.clear()
+    for _i: u64 in 0..n_en {
+        g.en.push(Enemy { kind: s[p + 0].to_i32(), x: s[p + 1], y: s[p + 2], hp: s[p + 3].to_i32(), act: s[p + 4].to_i32(), t: s[p + 5], cool: s[p + 6], anim: s[p + 7], phase: s[p + 8].to_i32() })
+        p += 9
+    }
+    let n_it: u64 = s[p].to_u64()
+    p += 1
+    g.it.clear()
+    for _i: u64 in 0..n_it {
+        g.it.push(Item { spr: s[p + 0].to_u64(), x: s[p + 1], y: s[p + 2], on: s[p + 3] != 0.0 })
+        p += 4
+    }
+    let n_bo: u64 = s[p].to_u64()
+    p += 1
+    g.bo.clear()
+    for _i: u64 in 0..n_bo {
+        g.bo.push(Bolt { x: s[p + 0], y: s[p + 1], vx: s[p + 2], vy: s[p + 3], life: s[p + 4], dmg: s[p + 5].to_i32() })
+        p += 6
+    }
+    let n_ba: u64 = s[p].to_u64()
+    p += 1
+    g.ba.clear()
+    for _i: u64 in 0..n_ba {
+        g.ba.push(Barrel { x: s[p + 0], y: s[p + 1], fuse: s[p + 2], on: s[p + 3] != 0.0 })
+        p += 4
+    }
+    let n_sp: u64 = s[p].to_u64()
+    p += 1
+    g.sp.clear()
+    for _i: u64 in 0..n_sp {
+        g.sp.push(Speck { x: s[p + 0], y: s[p + 1], z: s[p + 2], vx: s[p + 3], vy: s[p + 4], vz: s[p + 5], life: s[p + 6], col: 0xff000000 | s[p + 7].to_u32() })
+        p += 8
+    }
+    let n_bm: u64 = s[p].to_u64()
+    p += 1
+    g.bm.clear()
+    for _i: u64 in 0..n_bm {
+        g.bm.push(Spot { x: s[p + 0], y: s[p + 1], t: s[p + 2] })
+        p += 3
+    }
+    g.px = s[p]
+    p += 1
+    g.py = s[p]
+    p += 1
+    g.pa = s[p]
+    p += 1
+    g.vx = s[p]
+    p += 1
+    g.vy = s[p]
+    p += 1
+    g.hp = s[p].to_i32()
+    p += 1
+    g.ammo = s[p].to_i32()
+    p += 1
+    g.mag = s[p] != 0.0
+    p += 1
+    g.wep = s[p].to_i32()
+    p += 1
+    g.key = s[p] != 0.0
+    p += 1
+    g.cool = s[p]
+    p += 1
+    g.kick = s[p]
+    p += 1
+    g.bob = s[p]
+    p += 1
+    g.shake = s[p]
+    p += 1
+    g.red = s[p]
+    p += 1
+    g.gold = s[p]
+    p += 1
+    g.muzzle = s[p]
+    p += 1
+    g.state = s[p].to_i32()
+    p += 1
+    g.t = s[p]
+    p += 1
+    g.clock = s[p]
+    p += 1
+    g.level = s[p].to_i32()
+    p += 1
+    g.diff = s[p].to_i32()
+    p += 1
+    g.en_lang = s[p] != 0.0
+    p += 1
+    g.score = s[p].to_i32()
+    p += 1
+    g.time = s[p]
+    p += 1
+    g.total = s[p]
+    p += 1
+    g.kills = s[p].to_i32()
+    p += 1
+    g.kill_n = s[p].to_i32()
+    p += 1
+    g.found = s[p].to_i32()
+    p += 1
+    g.loot_n = s[p].to_i32()
+    p += 1
+    g.secret = s[p].to_i32()
+    p += 1
+    g.all_kills = s[p].to_i32()
+    p += 1
+    g.all_kill_n = s[p].to_i32()
+    p += 1
+    g.s_hp = s[p].to_i32()
+    p += 1
+    g.s_ammo = s[p].to_i32()
+    p += 1
+    g.s_mag = s[p] != 0.0
+    p += 1
+    g.s_score = s[p].to_i32()
+    p += 1
+    g.msg = s[p].to_i32()
+    p += 1
+    g.msg_t = s[p]
+    p += 1
+    g.ev = (s[p].to_u32() << 16) | s[p + 1].to_u32()
+    p += 2
+    g.prev = (s[p].to_u32() << 16) | s[p + 1].to_u32()
+    p += 2
+    g.rng = (s[p].to_u32() << 16) | s[p + 1].to_u32()
+    p += 2
+    g.flow_at = s[p].to_i32()
+    p += 1
+    g.showmap = s[p] != 0.0
+    p += 1
+}

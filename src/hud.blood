@@ -232,19 +232,20 @@ fn Game.title(g: Game, mut out: [u32]) {
             dot(mut out, x, foot, 1, len, if x % 3 == 0 { 0xff3a24d8 } else { 0xff2010a0 })
         }
     }
-    g.both(mut out, "UNA BODEGA. MIL VAMPIROS. UNA BOTELLA.", "ONE CELLAR. TOO MANY VAMPIRES. ONE BOTTLE.", 112, 1, CREAM)
+    g.both(mut out, "UNA BODEGA. MIL VAMPIROS. UNA BOTELLA.", "ONE CELLAR. TOO MANY VAMPIRES. ONE BOTTLE.", 106, 1, CREAM)
+    g.both(mut out, "ELEGÍ LA DIFICULTAD", "CHOOSE THE DIFFICULTY", 121, 1, 0xffffffff)
     for i: i32 in 0..3 {
-        let y: i32 = 129 + i * 13
+        let y: i32 = 134 + i * 12
         let c: u32 = if i == g.diff { GOLD } else { 0xff7a7488 }
-        if i == 0 { g.both(mut out, "ABSTEMIO", "DESIGNATED DRIVER", y, 1, c) }
-        if i == 1 { g.both(mut out, "UN VASITO", "JUST ONE GLASS", y, 1, c) }
-        if i == 2 { g.both(mut out, "DAMAJUANA", "THE WHOLE BARREL", y, 1, c) }
+        if i == 0 { g.both(mut out, "FÁCIL: ABSTEMIO", "EASY: DESIGNATED DRIVER", y, 1, c) }
+        if i == 1 { g.both(mut out, "NORMAL: UN VASITO", "NORMAL: JUST ONE GLASS", y, 1, c) }
+        if i == 2 { g.both(mut out, "DIFÍCIL: DAMAJUANA", "HARD: THE WHOLE BARREL", y, 1, c) }
         if i == g.diff {
-            text(mut out, ">", 92 + (std.f32.sin(g.clock * 6.0) * 2.0).to_i32(), y, 1, GOLD)
-            text(mut out, "<", 222 - (std.f32.sin(g.clock * 6.0) * 2.0).to_i32(), y, 1, GOLD)
+            text(mut out, ">", 76 + (std.f32.sin(g.clock * 6.0) * 2.0).to_i32(), y, 1, GOLD)
+            text(mut out, "<", 238 - (std.f32.sin(g.clock * 6.0) * 2.0).to_i32(), y, 1, GOLD)
         }
     }
-    if (g.clock * 1.6).to_i32() % 4 != 3 { g.both(mut out, "DISPARÁ PARA EMPEZAR", "FIRE TO START", 176, 1, 0xffffffff) }
+    if (g.clock * 1.6).to_i32() % 4 != 3 { g.both(mut out, "DISPARÁ PARA EMPEZAR", "FIRE TO START", 178, 1, 0xffffffff) }
 }
 
 fn Game.row(g: Game, mut out: [u32], es: str, en: str, v: str, y: i32) {
