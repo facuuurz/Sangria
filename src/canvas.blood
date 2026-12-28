@@ -1,0 +1,116 @@
+/// A tiny software canvas: shaded ellipses, quads and lines with a dithered, few-step light ramp.
+namespace sg
+
+pub struct Cv {
+    pub w: i32
+    pub h: i32
+    pub px: Vec<u32>
+}
+
+pub fn Cv.new(w: i32, h: i32) -> Cv {
+    Cv { w, h, px: Vec.filled<u32>((w * h).to_u64(), 0) }
+}
+
+pub fn Cv.put(mut c: Cv, x: i32, y: i32, col: u32) {
+    if x < 0 || y < 0 || x >= c.w || y >= c.h { return }
+    c.px[(y * c.w + x).to_u64()] = col
+}
+
+pub fn Cv.at(c: Cv, x: i32, y: i32) -> u32 {
+    if x < 0 || y < 0 || x >= c.w || y >= c.h { return 0 }
+    c.px[(y * c.w + x).to_u64()]
+}
+
+/// Snaps a light level to five steps with a 2x2 checker between them.
+fn step_light(l: f32, x: i32, y: i32) -> f32 {
+    let d: f32 = if (x + y) % 2 == 0 { 0.3 } else { 0.7 }
+    0.42 + std.f32.floor(clampf(l, 0.0, 1.0) * 5.0 + d) * 0.15
+}
+
+/// Ellipse lit like a ball from the upper left.
+pub fn Cv.ell(mut c: Cv, cx: f32, cy: f32, rx: f32, ry: f32, col: u32) {
+    for y in (cy - ry).to_i32() - 1..(cy + ry).to_i32() + 2 {
+        for x in (cx - rx).to_i32() - 1..(cx + rx).to_i32() + 2 {
+            let u: f32 = (x.to_f32() + 0.5 - cx) / rx
+            let v: f32 = (y.to_f32() + 0.5 - cy) / ry
+            let d: f32 = u * u + v * v
+            if d <= 1.0 {
+                let n: f32 = std.f32.sqrt(1.0 - d)
+                c.put(x, y, shade(col, step_light(0.12 + n * 0.62 - u * 0.38 - v * 0.46, x, y)))
+            }
+        }
+    }
+}
+
+/// Flat ellipse.
+pub fn Cv.disc(mut c: Cv, cx: f32, cy: f32, rx: f32, ry: f32, col: u32) {
+    for y in (cy - ry).to_i32() - 1..(cy + ry).to_i32() + 2 {
+        for x in (cx - rx).to_i32() - 1..(cx + rx).to_i32() + 2 {
+            let u: f32 = (x.to_f32() + 0.5 - cx) / rx
+            let v: f32 = (y.to_f32() + 0.5 - cy) / ry
+            if u * u + v * v <= 1.0 { c.put(x, y, col) }
+        }
+    }
+}
+
+pub fn Cv.rect(mut c: Cv, x0: i32, y0: i32, w: i32, h: i32, col: u32) {
+    for y in y0..y0 + h {
+        for x in x0..x0 + w { c.put(x, y, col) }
+    }
+}
+
+/// Upright trapezoid between two horizontal edges, darker towards its right side and its foot.
+pub fn Cv.trap(mut c: Cv, y0: i32, l0: f32, r0: f32, y1: i32, l1: f32, r1: f32, col: u32) {
+    let h: f32 = (y1 - y0).to_f32()
+    for y in y0..y1 {
+        let t: f32 = (y - y0).to_f32() / h
+        let l: f32 = l0 + (l1 - l0) * t
+        let r: f32 = r0 + (r1 - r0) * t
+        for x in l.to_i32()..r.to_i32() {
+            let u: f32 = (x.to_f32() - l) / fmax(r - l, 1.0)
+            c.put(x, y, shade(col, step_light(0.95 - u * 0.75 - t * 0.15 + 0.1 * std.f32.sin(u * 14.0), x, y)))
+        }
+    }
+}
+
+/// Thick shaded line with round ends.
+pub fn Cv.limb(mut c: Cv, x0: f32, y0: f32, x1: f32, y1: f32, r: f32, col: u32) {
+    let n: i32 = (std.f32.abs(x1 - x0) + std.f32.abs(y1 - y0)).to_i32() + 1
+    for i in 0..n + 1 {
+        let t: f32 = i.to_f32() / n.to_f32()
+        c.ell(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, r, r, col)
+    }
+}
+
+/// Filled triangle, flat colour.
+pub fn Cv.tri(mut c: Cv, ax: f32, ay: f32, bx: f32, by: f32, dx: f32, dy: f32, col: u32) {
+    let y0: i32 = fmin(ay, fmin(by, dy)).to_i32()
+    let y1: i32 = fmax(ay, fmax(by, dy)).to_i32() + 1
+    let x0: i32 = fmin(ax, fmin(bx, dx)).to_i32()
+    let x1: i32 = fmax(ax, fmax(bx, dx)).to_i32() + 1
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let px: f32 = x.to_f32() + 0.5
+            let py: f32 = y.to_f32() + 0.5
+            let a: f32 = (bx - ax) * (py - ay) - (by - ay) * (px - ax)
+            let b: f32 = (dx - bx) * (py - by) - (dy - by) * (px - bx)
+            let e: f32 = (ax - dx) * (py - dy) - (ay - dy) * (px - dx)
+            if (a >= 0.0 && b >= 0.0 && e >= 0.0) || (a <= 0.0 && b <= 0.0 && e <= 0.0) { c.put(x, y, col) }
+        }
+    }
+}
+
+/// Dark one-pixel rim around everything drawn so far.
+pub fn Cv.rim(mut c: Cv, col: u32) {
+    let src: Vec<u32> = c.px.clone()
+    for y in 0..c.h {
+        for x in 0..c.w {
+            let i: u64 = (y * c.w + x).to_u64()
+            if src[i] == 0 {
+                let near: bool = (x > 0 && src[i - 1] != 0) || (x + 1 < c.w && src[i + 1] != 0)
+                    || (y > 0 && src[i - c.w.to_u64()] != 0) || (y + 1 < c.h && src[i + c.w.to_u64()] != 0)
+                if near { c.px[i] = col }
+            }
+        }
+    }
+}

@@ -1,0 +1,302 @@
+/// Lettering, status bar and the screens around the game.
+namespace sg
+
+const GLYPHS: [u8; 48] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,!?:-/%'><+"
+/// Five column bytes per glyph, lowest bit on top.
+const FONT: [u8; 240] = b"\x7e\x11\x11\x11\x7e\x7f\x49\x49\x49\x36\x3e\x41\x41\x41\x22\x7f\x41\x41\x22\x1c\x7f\x49\x49\x49\x41\x7f\x09\x09\x09\x01\x3e\x41\x49\x49\x7a\x7f\x08\x08\x08\x7f\x00\x41\x7f\x41\x00\x20\x40\x41\x3f\x01\x7f\x08\x14\x22\x41\x7f\x40\x40\x40\x40\x7f\x02\x0c\x02\x7f\x7f\x04\x08\x10\x7f\x3e\x41\x41\x41\x3e\x7f\x09\x09\x09\x06\x3e\x41\x51\x21\x5e\x7f\x09\x19\x29\x46\x46\x49\x49\x49\x31\x01\x01\x7f\x01\x01\x3f\x40\x40\x40\x3f\x1f\x20\x40\x20\x1f\x3f\x40\x38\x40\x3f\x63\x14\x08\x14\x63\x07\x08\x70\x08\x07\x61\x51\x49\x45\x43\x3e\x51\x49\x45\x3e\x00\x42\x7f\x40\x00\x42\x61\x51\x49\x46\x21\x41\x45\x4b\x31\x18\x14\x12\x7f\x10\x27\x45\x45\x45\x39\x3c\x4a\x49\x49\x30\x01\x71\x09\x05\x03\x36\x49\x49\x49\x36\x06\x49\x49\x29\x1e\x00\x60\x60\x00\x00\x00\x50\x30\x00\x00\x00\x00\x5f\x00\x00\x02\x01\x51\x09\x06\x00\x36\x36\x00\x00\x08\x08\x08\x08\x08\x20\x10\x08\x04\x02\x23\x13\x08\x64\x62\x00\x05\x03\x00\x00\x00\x41\x22\x14\x08\x08\x14\x22\x41\x00\x08\x08\x3e\x08\x08"
+
+fn dot(mut out: [u32], x: i32, y: i32, w: i32, h: i32, c: u32) {
+    for yy in clampi(y, 0, SH)..clampi(y + h, 0, SH) {
+        for xx in clampi(x, 0, SW)..clampi(x + w, 0, SW) { out[(yy * SW + xx).to_u64()] = c }
+    }
+}
+
+fn glyph(ch: u8) -> i32 {
+    for i: u64 in 0..48 { if GLYPHS[i] == ch { return i.to_i32() } }
+    -1
+}
+
+/// Splits a byte into the letter to draw and its accent: 0 none, 1 acute, 2 tilde, 3 upside down.
+fn plain(b: u8) -> (u8, i32) {
+    if b == 0x81 { return ('A', 1) }
+    if b == 0x89 { return ('E', 1) }
+    if b == 0x8d { return ('I', 1) }
+    if b == 0x93 { return ('O', 1) }
+    if b == 0x9a { return ('U', 1) }
+    if b == 0x91 { return ('N', 2) }
+    if b == 0xa1 { return ('!', 3) }
+    if b == 0xbf { return ('?', 3) }
+    (b, 0)
+}
+
+pub fn width(s: str, k: i32) -> i32 {
+    let n: i32 = 0
+    for i in 0..s.len() {
+        let b: u8 = s.byte(i)
+        if b != 0xc3 && b != 0xc2 { n += 1 }
+    }
+    n * 6 * k - k
+}
+
+fn letters(mut out: [u32], s: str, x0: i32, y: i32, k: i32, c: u32) {
+    let x: i32 = x0
+    for i in 0..s.len() {
+        let b: u8 = s.byte(i)
+        if b != 0xc3 && b != 0xc2 {
+            let (ch, mark) = plain(b)
+            let n: i32 = glyph(ch)
+            if n >= 0 {
+                for col: i32 in 0..5 {
+                    let bits: i32 = FONT[(n * 5 + col).to_u64()].to_i32()
+                    for row: i32 in 0..7 {
+                        if (bits >> row) & 1 == 1 { dot(mut out, x + col * k, y + (if mark == 3 { 6 - row } else { row }) * k, k, k, c) }
+                    }
+                }
+                if mark == 1 {
+                    dot(mut out, x + 2 * k, y - 2 * k, k, k, c)
+                    dot(mut out, x + 3 * k, y - 3 * k, k, k, c)
+                }
+                if mark == 2 { dot(mut out, x + k, y - 2 * k, 3 * k, k, c) }
+            }
+            x += 6 * k
+        }
+    }
+}
+
+pub fn text(mut out: [u32], s: str, x: i32, y: i32, k: i32, c: u32) {
+    letters(mut out, s, x + k, y + k, k, 0xff0a0408)
+    letters(mut out, s, x, y, k, c)
+}
+
+fn center(mut out: [u32], s: str, y: i32, k: i32, c: u32) { text(mut out, s, 160 - width(s, k) / 2, y, k, c) }
+
+/// Centred text in the player's language.
+fn Game.both(g: Game, mut out: [u32], es: str, en: str, y: i32, k: i32, c: u32) {
+    if g.en_lang { center(mut out, en, y, k, c) } else { center(mut out, es, y, k, c) }
+}
+
+const CREAM: u32 = 0xffc8e8f8
+const GOLD: u32 = 0xff45c8ff
+const WINE: u32 = 0xff3c20d8
+
+fn dim(mut out: [u32], f: u32) {
+    for i: u64 in 0..64000 {
+        let c: u32 = out[i]
+        out[i] = 0xff000000 | (((((c >> 16) & 0xff) * f) >> 8) << 16) | (((((c >> 8) & 0xff) * f) >> 8) << 8) | (((c & 0xff) * f) >> 8)
+    }
+}
+
+fn tint(mut out: [u32], r: i32, gg: i32, b: i32, a: f32) {
+    let k: i32 = (a * 256.0).to_i32()
+    let q: i32 = 256 - k
+    for i: u64 in 0..53760 {
+        let c: u32 = out[i]
+        out[i] = 0xff000000 | (((((c >> 16) & 0xff).to_i32() * q + b * k) >> 8).to_u32() << 16) | (((((c >> 8) & 0xff).to_i32() * q + gg * k) >> 8).to_u32() << 8) | (((c & 0xff).to_i32() * q + r * k) >> 8).to_u32()
+    }
+}
+
+fn Game.bar(g: Game, mut out: [u32]) {
+    for y in VH..SH {
+        for x: i32 in 0..SW {
+            let c: u32 = g.tex[T_WOOD * 4096 + ((41 + (y - VH) % 17) * 64 + (x % 64)).to_u64()]
+            out[(y * SW + x).to_u64()] = shade(c, if y == VH { 1.6 } else if y == VH + 1 { 0.4 } else { 0.62 })
+        }
+    }
+    let label: u32 = 0xff7a9ac0
+    if g.en_lang { text(mut out, "CELLAR", 8, 173, 1, label) } else { text(mut out, "CAVA", 8, 173, 1, label) }
+    text(mut out, "${g.level + 1}", 14, 183, 2, CREAM)
+    if g.en_lang { text(mut out, "SCORE", 56, 173, 1, label) } else { text(mut out, "PUNTOS", 56, 173, 1, label) }
+    text(mut out, "${g.score}", 56, 183, 2, CREAM)
+    if g.en_lang { text(mut out, "CORKS", 196, 173, 1, label) } else { text(mut out, "CORCHOS", 196, 173, 1, label) }
+    text(mut out, "${g.ammo}", 202, 183, 2, if g.ammo < 6 { WINE } else { CREAM })
+    let full: u32 = if g.wep == 0 { GOLD } else { 0xff50606e }
+    let big: u32 = if !g.mag { 0xff201c28 } else if g.wep == 1 { GOLD } else { 0xff50606e }
+    text(mut out, "1", 250, 173, 1, full)
+    dot(mut out, 259, 175, 4, 6, full)
+    dot(mut out, 257, 181, 8, 14, full)
+    text(mut out, "2", 272, 173, 1, big)
+    dot(mut out, 282, 173, 5, 6, big)
+    dot(mut out, 279, 179, 11, 16, big)
+    if g.key {
+        for y: i32 in 0..24 {
+            for x: i32 in 0..18 {
+                let c: u32 = g.spr[S_KEY * 4096 + ((38 + y) * 64 + 23 + x).to_u64()]
+                if c != 0 { dot(mut out, 299 + x, 172 + y, 1, 1, c) }
+            }
+        }
+    }
+    g.glass(mut out)
+}
+
+/// Health is the wine left in the glass.
+fn Game.glass(g: Game, mut out: [u32]) {
+    let cx: f32 = 160.0
+    let level: f32 = 187.0 - g.hp.to_f32() * 0.27
+    let slosh: f32 = std.f32.sin(g.bob * 2.0) * 1.6 + std.f32.sin(g.clock * 20.0) * g.red * 3.0
+    for y: i32 in 157..189 {
+        let v: f32 = (y.to_f32() - 157.0) / 31.0
+        let w: f32 = 13.0 * std.f32.sqrt(fmax(1.0 - v * v * v, 0.0)) * (0.86 + 0.14 * std.f32.sin(v * 3.1))
+        for x in (cx - w).to_i32() - 1..(cx + w).to_i32() + 2 {
+            let u: f32 = x.to_f32() + 0.5 - cx
+            let a: f32 = std.f32.abs(u)
+            let i: u64 = (y * SW + x).to_u64()
+            if a > w - 0.6 && a <= w + 0.9 {
+                out[i] = 0xffe0e8f0
+            } else if a <= w {
+                let line: f32 = level + slosh * u / 13.0
+                if y.to_f32() > line {
+                    out[i] = if y.to_f32() < line + 1.6 { 0xff6050ff } else if u < -w * 0.45 { 0xff4830e8 } else { 0xff2814a8 }
+                } else { out[i] = if u < -w * 0.5 && u > -w * 0.72 { 0xffc8d0d8 } else { mix(out[i], 0xffb0b8c0, 0.18) } }
+            }
+        }
+    }
+    dot(mut out, 159, 188, 2, 8, 0xffd8e0e8)
+    dot(mut out, 151, 196, 18, 2, 0xffe8f0f8)
+    text(mut out, "${g.hp}", 176, 187, 1, if g.hp < 30 { WINE } else { CREAM })
+}
+
+fn Game.message(g: Game, mut out: [u32]) {
+    if g.msg_t <= 0.0 { return }
+    let m: i32 = g.msg
+    let y: i32 = 24
+    if m == 1 { g.both(mut out, "NECESITÁS LA LLAVE", "YOU NEED THE KEY", y, 1, GOLD) }
+    if m == 2 { g.both(mut out, "¡PASADIZO SECRETO! +1000", "SECRET PASSAGE! +1000", y, 1, GOLD) }
+    if m == 3 { g.both(mut out, "¿QUIÉN LO INVITÓ?", "WHO INVITED YOU?", y, 2, WINE) }
+    if m == 4 { g.both(mut out, "EL CONDE SE HIZO POLVO", "THE COUNT IS DUST", y, 2, GOLD) }
+    if m == 5 { g.both(mut out, "+12 CORCHOS", "+12 CORKS", y, 1, CREAM) }
+    if m == 6 { g.both(mut out, "JARRA DE SANGRÍA +30", "JUG OF SANGRIA +30", y, 1, CREAM) }
+    if m == 7 { g.both(mut out, "AJO +12", "GARLIC +12", y, 1, CREAM) }
+    if m == 8 { g.both(mut out, "LLAVE DE ORO", "GOLD KEY", y, 1, GOLD) }
+    if m == 9 { g.both(mut out, "¡MAGNUM! 1,5 LITROS", "MAGNUM! 1.5 LITRES", y, 2, GOLD) }
+    if m == 10 { g.both(mut out, "1 - LA CAVA", "1 - THE CELLAR", y, 2, CREAM) }
+    if m == 11 { g.both(mut out, "2 - LOS TONELES", "2 - THE CASKS", y, 2, CREAM) }
+    if m == 12 { g.both(mut out, "3 - LA RESERVA DEL CONDE", "3 - THE COUNT'S RESERVE", y, 2, CREAM) }
+    if m == 13 { g.both(mut out, "GRAN RESERVA +500", "VINTAGE +500", y, 1, GOLD) }
+}
+
+fn Game.minimap(g: Game, mut out: [u32]) {
+    for i: u64 in 0..1024 {
+        if g.seen[i] {
+            let ch: u8 = g.map[i]
+            let c: u32 = if ch == '.' { 0xff2a2030 } else if ch == 'D' { 0xff3c78c0 } else if ch == 'G' { GOLD } else if ch == 'X' { 0xff80e090 } else { 0xff8a8090 }
+            dot(mut out, 96 + (i % MWU).to_i32() * 4, 20 + (i / MWU).to_i32() * 4, 4, 4, c)
+        }
+    }
+    let x: i32 = 96 + (g.px * 4.0).to_i32()
+    let y: i32 = 20 + (g.py * 4.0).to_i32()
+    dot(mut out, x - 1, y - 1, 3, 3, WINE)
+    dot(mut out, x + (std.f32.cos(g.pa) * 4.0).to_i32(), y + (std.f32.sin(g.pa) * 4.0).to_i32(), 1, 1, 0xffffffff)
+}
+
+fn clock_text(t: f32) -> str {
+    let s: i32 = t.to_i32()
+    let z: str = if s % 60 < 10 { "0" } else { "" }
+    "${s / 60}:$z${s % 60}"
+}
+
+/// Wine running down the screen, one length per column.
+fn curtain(mut out: [u32], t: f32, rows: i32) {
+    for x: i32 in 0..SW {
+        let v: f32 = 45.0 + hf(x / 5, 3) * 80.0 + hf(x / 17, 8) * 60.0
+        let n: i32 = clampi((t * v + hf(x, 2) * 3.0).to_i32(), 0, rows)
+        for y in 0..n {
+            let c: u32 = if n - y < 4 && n < rows { 0xff4a34f0 } else if x % 5 == 0 { 0xff2a14a0 } else { 0xff1c0c78 }
+            out[(y * SW + x).to_u64()] = c
+        }
+    }
+}
+
+fn Game.title(g: Game, mut out: [u32]) {
+    dim(mut out, 92)
+    let k: i32 = 7
+    let w: i32 = width("SANGRÍA", k)
+    let x0: i32 = 160 - w / 2
+    let y0: i32 = 34
+    letters(mut out, "SANGRÍA", x0 + 3, y0 + 3, k, 0xff08020a)
+    letters(mut out, "SANGRÍA", x0, y0, k, 0xff2a16c4)
+    for y in 12..y0 + 7 * k {
+        for x in x0..x0 + w {
+            let i: u64 = (y * SW + x).to_u64()
+            if out[i] == 0xff2a16c4 {
+                let f: f32 = 1.5 - (y - y0).to_f32() * 0.017
+                out[i] = if out[i - 320] == 0xff08020a || (y - y0) % 7 == 0 { shade(0xff4a34ff, f) } else { shade(0xff2c18d0, f) }
+            }
+        }
+    }
+    let foot: i32 = y0 + 7 * k
+    for x in x0..x0 + w {
+        let above: u32 = out[((foot - 1) * SW + x).to_u64()]
+        if (above & 0xff) > 110 && (above >> 16) & 0xff < 90 {
+            let n: f32 = hf(x / 3, 40) * hf(x / 3, 41) * 46.0
+            let len: i32 = (n * (0.75 + 0.25 * std.f32.sin(g.clock * 0.7 + hf(x / 3, 42) * 6.0))).to_i32()
+            dot(mut out, x, foot, 1, len, if x % 3 == 0 { 0xff3a24d8 } else { 0xff2010a0 })
+        }
+    }
+    g.both(mut out, "UNA BODEGA. MIL VAMPIROS. UNA BOTELLA.", "ONE CELLAR. TOO MANY VAMPIRES. ONE BOTTLE.", 112, 1, CREAM)
+    for i: i32 in 0..3 {
+        let y: i32 = 129 + i * 13
+        let c: u32 = if i == g.diff { GOLD } else { 0xff7a7488 }
+        if i == 0 { g.both(mut out, "ABSTEMIO", "DESIGNATED DRIVER", y, 1, c) }
+        if i == 1 { g.both(mut out, "UN VASITO", "JUST ONE GLASS", y, 1, c) }
+        if i == 2 { g.both(mut out, "DAMAJUANA", "THE WHOLE BARREL", y, 1, c) }
+        if i == g.diff {
+            text(mut out, ">", 92 + (std.f32.sin(g.clock * 6.0) * 2.0).to_i32(), y, 1, GOLD)
+            text(mut out, "<", 222 - (std.f32.sin(g.clock * 6.0) * 2.0).to_i32(), y, 1, GOLD)
+        }
+    }
+    if (g.clock * 1.6).to_i32() % 4 != 3 { g.both(mut out, "DISPARÁ PARA EMPEZAR", "FIRE TO START", 176, 1, 0xffffffff) }
+}
+
+fn Game.row(g: Game, mut out: [u32], es: str, en: str, v: str, y: i32) {
+    if g.en_lang { text(mut out, en, 72, y, 1, 0xffa8b8d0) } else { text(mut out, es, 72, y, 1, 0xffa8b8d0) }
+    text(mut out, v, 248 - width(v, 1), y, 1, CREAM)
+}
+
+fn Game.report(g: Game, mut out: [u32]) {
+    let fin: bool = g.state == ST_WIN
+    dim(mut out, 70)
+    if fin { g.both(mut out, "LA BODEGA ES TUYA", "THE CELLAR IS YOURS", 26, 2, GOLD) } else { g.both(mut out, "CAVA LIMPIA", "CELLAR CLEARED", 26, 2, GOLD) }
+    let t: f32 = g.t
+    if t > 0.3 { g.row(mut out, "TIEMPO", "TIME", clock_text(if fin { g.total } else { g.time }), 62) }
+    if t > 0.6 { g.row(mut out, "VAMPIROS", "VAMPIRES", if fin { "${g.all_kills}/${g.all_kill_n}" } else { "${g.kills}/${g.kill_n}" }, 78) }
+    if t > 0.9 && !fin { g.row(mut out, "GRAN RESERVA", "VINTAGES", "${g.found}/${g.loot_n}", 94) }
+    if t > 0.9 && !fin { g.row(mut out, "SECRETOS", "SECRETS", "${g.secret}/1", 110) }
+    if t > 1.2 { g.row(mut out, "PUNTOS", "SCORE", "${g.score}", if fin { 94 } else { 126 }) }
+    if fin && t > 1.8 { g.both(mut out, "NO QUEDÓ NI UNA GOTA.", "NOT A DROP LEFT.", 122, 1, 0xff7060ff) }
+    if t > (if fin { 2.5 } else { 1.3 }) && (g.clock * 1.6).to_i32() % 4 != 3 { g.both(mut out, "DISPARÁ PARA SEGUIR", "FIRE TO CONTINUE", 156, 1, 0xffffffff) }
+}
+
+/// Draws the whole 320x200 picture for the current state.
+pub fn Game.draw(mut g: Game, mut out: [u32]) {
+    if out.len() < 64000 { return }
+    g.draw_view(mut out)
+    if g.state == ST_TITLE {
+        for i: u64 in 53760..64000 { out[i] = 0xff080406 }
+        g.title(mut out)
+        return
+    }
+    if g.state == ST_PLAY {
+        g.draw_gun(mut out)
+        if g.t < 0.5 { tint(mut out, 10, 4, 8, 1.0 - g.t * 2.0) }
+        let cx: u64 = 160
+        for k: u64 in 3..6 {
+            out[80 * 320 + cx + k + 320 * 4] = CREAM
+            out[80 * 320 + cx - k + 320 * 4] = CREAM
+            out[(84 + k) * 320 + cx] = CREAM
+            out[(84 - k) * 320 + cx] = CREAM
+        }
+    }
+    if g.red > 0.0 { tint(mut out, 200, 8, 20, g.red) }
+    if g.gold > 0.0 { tint(mut out, 255, 210, 90, g.gold * 0.35) }
+    if g.state == ST_PLAY {
+        if g.showmap { g.minimap(mut out) }
+        g.message(mut out)
+    }
+    if g.state == ST_DEAD { curtain(mut out, g.t, VH) }
+    g.bar(mut out)
+    if g.state == ST_DEAD && g.t > 1.1 {
+        g.both(mut out, "TE QUEDASTE SECO", "YOU RAN DRY", 62, 3, CREAM)
+        if g.t > 1.3 { g.both(mut out, "DISPARÁ PARA OTRA RONDA", "FIRE FOR ANOTHER ROUND", 104, 1, GOLD) }
+    }
+    if g.state == ST_STATS || g.state == ST_WIN { g.report(mut out) }
+}

@@ -1,0 +1,628 @@
+/// One step of the game: player, doors, shots, enemies and pickups.
+namespace sg
+
+fn Game.free(g: Game, x: f32, y: f32, r: f32) -> bool {
+    !(g.solid(cell(x - r, y - r)) || g.solid(cell(x + r, y - r)) || g.solid(cell(x - r, y + r)) || g.solid(cell(x + r, y + r)))
+}
+
+fn Game.clear_of_barrels(g: Game, x: f32, y: f32, r: f32) -> bool {
+    for i in 0..g.ba.len() {
+        let b: Barrel = g.ba[i]
+        let dx: f32 = b.x - x
+        let dy: f32 = b.y - y
+        if b.on && dx * dx + dy * dy < r * r { return false }
+    }
+    true
+}
+
+pub fn Game.begin(mut g: Game) {
+    g.score = 0
+    g.total = 0.0
+    g.all_kills = 0
+    g.all_kill_n = 0
+    g.hp = 100
+    g.ammo = if g.diff == 0 { 50 } else { 30 }
+    g.mag = false
+    g.wep = 0
+    g.enter(0)
+}
+
+fn Game.enter(mut g: Game, level: i32) {
+    g.s_hp = g.hp
+    g.s_ammo = g.ammo
+    g.s_mag = g.mag
+    g.s_score = g.score
+    g.load(level)
+    g.state = ST_PLAY
+    g.t = 0.0
+    g.cool = 0.3
+    g.say(10 + level)
+}
+
+fn Game.retry(mut g: Game) {
+    g.hp = if g.s_hp < 60 { 60 } else { g.s_hp }
+    g.ammo = if g.s_ammo < 25 { 25 } else { g.s_ammo }
+    g.mag = g.s_mag
+    g.wep = if g.mag { g.wep } else { 0 }
+    g.score = g.s_score
+    g.enter(g.level)
+}
+
+fn Game.finish(mut g: Game) {
+    g.total += g.time
+    g.all_kills += g.kills
+    g.all_kill_n += g.kill_n
+    g.state = if g.level == 2 { ST_WIN } else { ST_STATS }
+    g.t = 0.0
+    g.snd(F_WIN)
+}
+
+/// Advances everything by `inp.dt` seconds.
+pub fn Game.step(mut g: Game, inp: Input) {
+    let dt: f32 = clampf(inp.dt, 0.0, 0.05)
+    let hit: u32 = inp.keys & (g.prev ^ 0xffffffff)
+    g.prev = inp.keys
+    g.t += dt
+    g.clock += dt
+    let go: bool = (hit & (K_FIRE | K_START)) != 0
+    if g.state == ST_TITLE {
+        g.pa += dt * 0.12
+        if (hit & (K_FWD | K_TL)) != 0 {
+            g.diff = (g.diff + 2) % 3
+            g.snd(F_CLINK)
+        }
+        if (hit & (K_BACK | K_TR)) != 0 {
+            g.diff = (g.diff + 1) % 3
+            g.snd(F_CLINK)
+        }
+        if go && g.t > 0.3 {
+            g.snd(F_FANFARE)
+            g.begin()
+        }
+        return
+    }
+    if g.state == ST_STATS {
+        if go && g.t > 1.2 { g.enter(g.level + 1) }
+        return
+    }
+    if g.state == ST_WIN {
+        if go && g.t > 2.5 {
+            g.state = ST_TITLE
+            g.t = 0.0
+            g.load(0)
+        }
+        return
+    }
+    if g.state == ST_DEAD {
+        g.specks_move(dt)
+        if go && g.t > 1.3 { g.retry() }
+        return
+    }
+    g.time += dt
+    if (hit & K_MAP) != 0 { g.showmap = !g.showmap }
+    g.fade(dt)
+    g.move_player(inp, dt)
+    g.doors(dt)
+    g.reflow()
+    if (hit & K_W1) != 0 { g.wep = 0 }
+    if (hit & K_W2) != 0 && g.mag { g.wep = 1 }
+    if (inp.keys & K_FIRE) != 0 && g.cool <= 0.0 && g.t > 0.25 { g.shoot() }
+    g.enemies(dt)
+    g.bolts(dt)
+    g.barrels(dt)
+    g.specks_move(dt)
+    g.pickups()
+    if g.state == ST_PLAY && g.hp <= 0 {
+        g.hp = 0
+        g.state = ST_DEAD
+        g.t = 0.0
+        g.snd(F_DEATH)
+    }
+}
+
+fn Game.fade(mut g: Game, dt: f32) {
+    g.cool = fmax(g.cool - dt, 0.0)
+    g.kick = fmax(g.kick - dt * 5.0, 0.0)
+    g.shake = fmax(g.shake - dt * 3.0, 0.0)
+    g.red = fmax(g.red - dt * 1.8, 0.0)
+    g.gold = fmax(g.gold - dt * 2.5, 0.0)
+    g.muzzle = fmax(g.muzzle - dt * 9.0, 0.0)
+    g.msg_t = fmax(g.msg_t - dt, 0.0)
+}
+
+fn Game.move_player(mut g: Game, inp: Input, dt: f32) {
+    let k: u32 = inp.keys
+    g.pa += inp.turn
+    if (k & K_TL) != 0 { g.pa -= 2.7 * dt }
+    if (k & K_TR) != 0 { g.pa += 2.7 * dt }
+    if g.pa > 6.2832 { g.pa -= 6.2832 }
+    if g.pa < 0.0 { g.pa += 6.2832 }
+    let f: f32 = inp.my
+    let s: f32 = inp.mx
+    if (k & K_FWD) != 0 { f += 1.0 }
+    if (k & K_BACK) != 0 { f -= 1.0 }
+    if (k & K_LEFT) != 0 { s -= 1.0 }
+    if (k & K_RIGHT) != 0 { s += 1.0 }
+    let n: f32 = std.f32.sqrt(f * f + s * s)
+    if n > 1.0 {
+        f /= n
+        s /= n
+    }
+    let c: f32 = std.f32.cos(g.pa)
+    let d: f32 = std.f32.sin(g.pa)
+    let q: f32 = fmin(dt * 11.0, 1.0)
+    g.vx += ((c * f - d * s) * 3.6 - g.vx) * q
+    g.vy += ((d * f + c * s) * 3.6 - g.vy) * q
+    let nx: f32 = g.px + g.vx * dt
+    let ny: f32 = g.py + g.vy * dt
+    if g.free(nx, g.py, 0.24) && (g.clear_of_barrels(nx, g.py, 0.5) || !g.clear_of_barrels(g.px, g.py, 0.5)) { g.px = nx } else { g.vx = 0.0 }
+    if g.free(g.px, ny, 0.24) && (g.clear_of_barrels(g.px, ny, 0.5) || !g.clear_of_barrels(g.px, g.py, 0.5)) { g.py = ny } else { g.vy = 0.0 }
+    let sp: f32 = std.f32.sqrt(g.vx * g.vx + g.vy * g.vy)
+    g.bob += sp * dt * 2.6
+}
+
+fn Game.doors(mut g: Game, dt: f32) {
+    let pc: i32 = cell(g.px, g.py)
+    for i: u64 in 0..1024 {
+        let ch: u8 = g.map[i]
+        if is_door(ch) {
+            let x: f32 = (i % MWU).to_f32() + 0.5
+            let y: f32 = (i / MWU).to_f32() + 0.5
+            let dx: f32 = std.f32.abs(g.px - x)
+            let dy: f32 = std.f32.abs(g.py - y)
+            let near: bool = dx + dy < 1.35
+            if ch != 'S' {
+                if near && ch == 'G' && !g.key && g.open[i] == 0.0 {
+                    if g.msg_t < 0.2 {
+                        g.say(1)
+                        g.snd(F_DENY)
+                    }
+                } else if near {
+                    if g.hold[i] <= 0.0 && g.open[i] < 0.5 { g.snd(F_DOOR) }
+                    g.hold[i] = 2.5
+                } else if ch == 'D' || g.key {
+                    for k in 0..g.en.len() {
+                        let e: Enemy = g.en[k]
+                        if e.act != A_IDLE && e.act < A_FALL && std.f32.abs(e.x - x) + std.f32.abs(e.y - y) < 1.1 {
+                            if g.hold[i] <= 0.0 && g.open[i] < 0.5 { g.snd(F_DOOR) }
+                            g.hold[i] = 1.2
+                        }
+                    }
+                }
+            }
+            if g.hold[i] > 0.0 {
+                g.hold[i] -= dt
+                g.open[i] = fmin(g.open[i] + dt * 2.6, 1.0)
+            } else if g.open[i] > 0.0 && i.to_i32() != pc && dx + dy > 0.95 {
+                g.open[i] = fmax(g.open[i] - dt * 2.0, 0.0)
+            }
+        } else if ch == 'X' {
+            let dx: f32 = std.f32.abs((i % MWU).to_f32() + 0.5 - g.px)
+            let dy: f32 = std.f32.abs((i / MWU).to_f32() + 0.5 - g.py)
+            if dx + dy < 1.1 && g.state == ST_PLAY { g.finish() }
+        }
+    }
+}
+
+/// Walks a ray until something solid. Returns the distance and the cell that stopped it.
+fn Game.cast(g: Game, x: f32, y: f32, dx: f32, dy: f32) -> (f32, i32) {
+    let d: f32 = 0.0
+    while d < 26.0 {
+        d += 0.05
+        let c: i32 = cell(x + dx * d, y + dy * d)
+        if g.solid(c) { return (d, c) }
+    }
+    (d, 0)
+}
+
+fn Game.shoot(mut g: Game) {
+    let big: bool = g.wep == 1 && g.ammo >= 2
+    if g.ammo <= 0 {
+        g.cool = 0.42
+        g.kick = 1.0
+        g.snd(F_BONK)
+        g.pellet(g.pa, 1.25, 2)
+        return
+    }
+    g.ammo -= if big { 2 } else { 1 }
+    g.cool = if big { 0.78 } else { 0.27 }
+    g.kick = 1.0
+    g.muzzle = 1.0
+    g.shake = if big { 0.7 } else { 0.18 }
+    g.snd(if big { F_MAGNUM } else { F_CORK })
+    if big {
+        for i: i32 in 0..8 {
+            let r: f32 = g.rnd()
+            g.pellet(g.pa + (i.to_f32() - 3.5) * 0.034 + (r - 0.5) * 0.03, 26.0, 1)
+        }
+    } else { g.pellet(g.pa, 26.0, 1) }
+    for i in 0..g.en.len() {
+        let e: Enemy = g.en[i]
+        if e.act == A_IDLE && g.flow[cell(e.x, e.y).to_u64()] < 8 && g.sees(g.px, g.py, e.x, e.y) { g.wake(i) }
+    }
+}
+
+fn Game.pellet(mut g: Game, a: f32, reach: f32, dmg: i32) {
+    let dx: f32 = std.f32.cos(a)
+    let dy: f32 = std.f32.sin(a)
+    let (wall, at) = g.cast(g.px, g.py, dx, dy)
+    let best: f32 = fmin(wall, reach)
+    let who: i32 = -1
+    let keg: i32 = -1
+    for i in 0..g.en.len() {
+        let e: Enemy = g.en[i]
+        if e.act < A_FALL {
+            let ex: f32 = e.x - g.px
+            let ey: f32 = e.y - g.py
+            let along: f32 = ex * dx + ey * dy
+            let off: f32 = std.f32.abs(ex * dy - ey * dx)
+            if along > 0.0 && along < best && off < (if e.kind == E_COUNT { 0.6 } else { 0.4 }) {
+                best = along
+                who = i.to_i32()
+            }
+        }
+    }
+    for i in 0..g.ba.len() {
+        let b: Barrel = g.ba[i]
+        if b.on {
+            let ex: f32 = b.x - g.px
+            let ey: f32 = b.y - g.py
+            let along: f32 = ex * dx + ey * dy
+            if along > 0.0 && along < best && std.f32.abs(ex * dy - ey * dx) < 0.32 {
+                best = along
+                keg = i.to_i32()
+            }
+        }
+    }
+    if keg >= 0 {
+        g.ba[keg.to_u64()].fuse = 0.05
+        return
+    }
+    if who >= 0 {
+        g.specks(g.px + dx * (best - 0.2), g.py + dy * (best - 0.2), 0.5, 5, hex(0xd0142a))
+        g.wound(who.to_u64(), dmg)
+        return
+    }
+    if wall < reach {
+        g.specks(g.px + dx * (wall - 0.1), g.py + dy * (wall - 0.1), 0.45, 3, hex(0xb9a58c))
+        if g.map[at.to_u64()] == 'S' && g.hold[at.to_u64()] == 0.0 {
+            g.hold[at.to_u64()] = 100000.0
+            g.secret += 1
+            g.score += 1000
+            g.flow_at = -1
+            g.say(2)
+            g.snd(F_SECRET)
+        }
+    }
+}
+
+fn Game.wake(mut g: Game, i: u64) {
+    let e: Enemy = g.en[i]
+    if e.act != A_IDLE { return }
+    g.en[i].act = A_CHASE
+    g.en[i].cool = 0.5 + g.rnd() * 0.8
+    g.snd(if e.kind == E_BAT { F_SCREECH } else { F_SNARL })
+    if e.kind == E_COUNT { g.say(3) }
+}
+
+fn Game.wound(mut g: Game, i: u64, dmg: i32) {
+    let e: Enemy = g.en[i]
+    if e.act >= A_FALL { return }
+    e.hp -= dmg
+    if e.act == A_IDLE { e.cool = 0.6 }
+    g.splash(e.x, e.y, 3, 0.7)
+    if e.hp <= 0 {
+        e.act = A_FALL
+        e.t = 0.0
+        g.kills += 1
+        g.score += if e.kind == E_WAITER { 100 } else if e.kind == E_BAT { 50 } else if e.kind == E_COOPER { 300 } else { 5000 }
+        g.specks(e.x, e.y, 0.5, if e.kind == E_COUNT { 60 } else { 16 }, hex(0xd0142a))
+        g.splash(e.x, e.y, if e.kind == E_COUNT { 90 } else if e.kind == E_BAT { 9 } else { 26 }, if e.kind == E_COUNT { 2.6 } else { 1.3 })
+        g.snd(F_DIE)
+        if e.kind == E_COUNT {
+            g.shake = 1.0
+            g.say(4)
+            g.bo.clear()
+        }
+    } else {
+        g.snd(F_HURT)
+        let stun: bool = e.kind == E_WAITER || g.rnd() < 0.12
+        if stun {
+            e.act = A_PAIN
+            e.t = 0.22
+        } else if e.act == A_IDLE { e.act = A_CHASE }
+    }
+    let calls: i32 = if e.kind == E_COUNT && ((e.phase == 0 && e.hp <= 40) || (e.phase == 1 && e.hp <= 20)) && e.hp > 0 { 1 } else { 0 }
+    e.phase += calls
+    g.en[i] = e
+    if calls > 0 {
+        g.snd(F_SCREECH)
+        for k: i32 in 0..2 {
+            g.spawn(E_BAT, e.x + k.to_f32() * 0.6 - 0.3, e.y)
+            let n: u64 = g.en.len() - 1
+            g.en[n].act = A_CHASE
+        }
+    }
+}
+
+pub fn Game.hurt(mut g: Game, dmg: i32) {
+    if g.state != ST_PLAY { return }
+    let d: i32 = if g.diff == 0 { (dmg + 1) / 2 } else if g.diff == 2 { dmg * 3 / 2 } else { dmg }
+    g.hp -= d
+    g.red = fmin(g.red + 0.2 + d.to_f32() * 0.012, 0.55)
+    g.shake = fmax(g.shake, 0.5)
+    g.snd(F_OUCH)
+    g.splash(g.px, g.py, 3, 0.5)
+}
+
+fn Game.throw_bolt(mut g: Game, x: f32, y: f32, a: f32, v: f32, dmg: i32) {
+    let dx: f32 = std.f32.cos(a)
+    let dy: f32 = std.f32.sin(a)
+    g.bo.push(Bolt { x: x + dx * 0.4, y: y + dy * 0.4, vx: dx * v, vy: dy * v, life: 5.0, dmg })
+}
+
+/// Angle of (x, y), good to a fraction of a degree.
+fn angle(y: f32, x: f32) -> f32 {
+    let ax: f32 = std.f32.abs(x)
+    let ay: f32 = std.f32.abs(y)
+    let q: f32 = fmin(ax, ay) / fmax(fmax(ax, ay), 0.0001)
+    let s: f32 = q * q
+    let r: f32 = ((-0.0464964749 * s + 0.15931422) * s - 0.327622764) * s * q + q
+    let a: f32 = if ay > ax { 1.57079637 - r } else { r }
+    let b: f32 = if x < 0.0 { 3.14159274 - a } else { a }
+    if y < 0.0 { - b } else { b }
+}
+
+fn Game.enemies(mut g: Game, dt: f32) {
+    let n: u64 = g.en.len()
+    for i in 0..n {
+        let e: Enemy = g.en[i]
+        if e.act != A_DEAD {
+            e.t -= dt
+            e.anim += dt
+            e.cool -= dt
+            let dx: f32 = g.px - e.x
+            let dy: f32 = g.py - e.y
+            let d: f32 = std.f32.sqrt(dx * dx + dy * dy)
+            if e.act == A_FALL {
+                if e.t < -0.45 {
+                    e.act = A_DEAD
+                    if e.kind == E_COUNT { e.phase = 9 }
+                }
+                g.en[i] = e
+            } else if e.act == A_IDLE {
+                if e.t <= 0.0 {
+                    e.t = 0.15
+                    g.en[i] = e
+                    if d < 13.0 && g.sees(e.x, e.y, g.px, g.py) { g.wake(i) }
+                } else { g.en[i] = e }
+            } else if e.act == A_PAIN {
+                if e.t <= 0.0 { e.act = A_CHASE }
+                g.en[i] = e
+            } else if e.act == A_WIND {
+                if e.t <= 0.0 {
+                    e.act = A_CHASE
+                    g.en[i] = e
+                    g.strike(e, d, angle(dy, dx))
+                } else { g.en[i] = e }
+            } else {
+                g.en[i] = g.chase(e, dx, dy, d, dt)
+            }
+        } else if e.phase == 9 {
+            e.t -= dt
+            g.en[i] = e
+            if e.t < -2.8 && g.state == ST_PLAY { g.finish() }
+        }
+    }
+}
+
+fn Game.strike(mut g: Game, e: Enemy, d: f32, a: f32) {
+    let v: f32 = 4.6 + g.diff.to_f32() * 0.8
+    if e.kind == E_BAT {
+        if d < 0.95 { g.hurt(6) }
+    } else if e.kind == E_WAITER {
+        g.throw_bolt(e.x, e.y, a, v, 10)
+        g.snd(F_BOLT)
+    } else if e.kind == E_COOPER {
+        if d < 1.35 {
+            g.hurt(20)
+        } else {
+            for k: i32 in 0..3 { g.throw_bolt(e.x, e.y, a + (k - 1).to_f32() * 0.24, v * 0.85, 9) }
+            g.snd(F_BOLT)
+        }
+    } else {
+        let m: i32 = if e.phase == 0 { 2 } else if e.phase == 1 { 3 } else { 4 }
+        for k in 0 - m..m + 1 { g.throw_bolt(e.x, e.y, a + k.to_f32() * 0.17, v * 0.95, 10) }
+        g.snd(F_BOLT)
+    }
+}
+
+fn Game.chase(mut g: Game, e0: Enemy, dx: f32, dy: f32, d: f32, dt: f32) -> Enemy {
+    let e: Enemy = e0
+    let see: bool = d < 14.0 && g.sees(e.x, e.y, g.px, g.py)
+    let melee: f32 = if e.kind == E_BAT { 0.8 } else if e.kind == E_COOPER { 1.15 } else { 0.0 }
+    if e.cool <= 0.0 && see && (d < melee || (e.kind != E_BAT && d < 11.0)) {
+        e.act = A_WIND
+        e.t = if e.kind == E_BAT { 0.16 } else if e.kind == E_COUNT { 0.42 } else { 0.36 }
+        e.cool = if e.kind == E_BAT { 0.8 } else if e.kind == E_WAITER { 1.5 + g.rnd() * 1.3 } else if e.kind == E_COOPER { 1.7 + g.rnd() } else { 1.35 - e.phase.to_f32() * 0.25 + g.rnd() * 0.5 }
+        return e
+    }
+    let mx: f32 = dx / fmax(d, 0.01)
+    let my: f32 = dy / fmax(d, 0.01)
+    if see {
+        let w: f32 = std.f32.sin(e.anim * (if e.kind == E_BAT { 5.0 } else { 1.3 }) + i32_phase(e.kind)) * (if e.kind == E_BAT { 0.8 } else { 0.7 })
+        let keep: f32 = if e.kind == E_WAITER && d < 2.4 { -0.6 } else if e.kind == E_COUNT && d < 3.2 { -0.3 } else { 1.0 }
+        let ax: f32 = mx * keep - my * w
+        my = my * keep + mx * w
+        mx = ax
+    } else {
+        let c: i32 = cell(e.x, e.y)
+        let best: i32 = g.flow[c.to_u64()]
+        let to: i32 = c
+        for k: i32 in 0..4 {
+            let n: i32 = c + (if k == 0 { 1 } else if k == 1 { -1 } else if k == 2 { MW } else { -MW })
+            if n >= 0 && n < 1024 && g.flow[n.to_u64()] < best {
+                best = g.flow[n.to_u64()]
+                to = n
+            }
+        }
+        let tx: f32 = (to % MW).to_f32() + 0.5 - e.x
+        let ty: f32 = (to / MW).to_f32() + 0.5 - e.y
+        let l: f32 = fmax(std.f32.sqrt(tx * tx + ty * ty), 0.01)
+        mx = tx / l
+        my = ty / l
+        if best >= 9999 { return e }
+    }
+    for k in 0..g.en.len() {
+        let o: Enemy = g.en[k]
+        let ox: f32 = e.x - o.x
+        let oy: f32 = e.y - o.y
+        let q: f32 = ox * ox + oy * oy
+        if o.act < A_FALL && q > 0.0001 && q < 0.5 {
+            mx += ox * 1.4
+            my += oy * 1.4
+        }
+    }
+    let v: f32 = (if e.kind == E_BAT { 3.0 } else if e.kind == E_WAITER { 1.7 } else if e.kind == E_COOPER { 1.5 } else { 2.1 }) * dt
+    let close: bool = d < 0.62 && mx * dx + my * dy > 0.0
+    if !close {
+        if g.free(e.x + mx * v, e.y, 0.27) { e.x += mx * v }
+        if g.free(e.x, e.y + my * v, 0.27) { e.y += my * v }
+    }
+    e
+}
+
+@inline
+fn i32_phase(k: i32) -> f32 { k.to_f32() * 1.7 }
+
+fn Game.bolts(mut g: Game, dt: f32) {
+    let i: u64 = 0
+    while i < g.bo.len() {
+        let b: Bolt = g.bo[i]
+        b.x += b.vx * dt
+        b.y += b.vy * dt
+        b.life -= dt
+        let dx: f32 = b.x - g.px
+        let dy: f32 = b.y - g.py
+        let hit: bool = dx * dx + dy * dy < 0.1
+        if hit { g.hurt(b.dmg) }
+        if hit || b.life <= 0.0 || g.solid(cell(b.x, b.y)) {
+            g.specks(b.x - b.vx * 0.03, b.y - b.vy * 0.03, 0.45, 8, hex(0xe01c34))
+            g.splash(b.x - b.vx * 0.06, b.y - b.vy * 0.06, 5, 0.5)
+            let last: u64 = g.bo.len() - 1
+            g.bo[i] = g.bo[last]
+            g.bo.truncate(last)
+        } else {
+            g.bo[i] = b
+            i += 1
+        }
+    }
+}
+
+fn Game.barrels(mut g: Game, dt: f32) {
+    for i in 0..g.ba.len() {
+        let b: Barrel = g.ba[i]
+        if b.on && b.fuse > 0.0 {
+            b.fuse -= dt
+            if b.fuse <= 0.0 { b.on = false }
+            g.ba[i] = b
+            if !b.on { g.blast(b.x, b.y) }
+        }
+    }
+    let k: u64 = 0
+    while k < g.bm.len() {
+        g.bm[k].t += dt
+        if g.bm[k].t > 0.42 {
+            let last: u64 = g.bm.len() - 1
+            g.bm[k] = g.bm[last]
+            g.bm.truncate(last)
+        } else { k += 1 }
+    }
+}
+
+fn Game.blast(mut g: Game, x: f32, y: f32) {
+    g.bm.push(Spot { x, y, t: 0.0 })
+    g.snd(F_BOOM)
+    g.splash(x, y, 60, 2.2)
+    g.specks(x, y, 0.4, 30, hex(0xff8a3a))
+    g.muzzle = 1.4
+    for i in 0..g.en.len() {
+        let e: Enemy = g.en[i]
+        let dx: f32 = e.x - x
+        let dy: f32 = e.y - y
+        if e.act < A_FALL && dx * dx + dy * dy < 5.0 && g.sees(x, y, e.x, e.y) { g.wound(i, 8) }
+    }
+    for i in 0..g.ba.len() {
+        let b: Barrel = g.ba[i]
+        let dx: f32 = b.x - x
+        let dy: f32 = b.y - y
+        if b.on && b.fuse < 0.0 && dx * dx + dy * dy < 4.5 { g.ba[i].fuse = 0.18 }
+    }
+    let dx: f32 = g.px - x
+    let dy: f32 = g.py - y
+    let q: f32 = std.f32.sqrt(dx * dx + dy * dy)
+    g.shake = fmax(g.shake, 1.0 - q * 0.08)
+    if q < 2.2 && g.sees(x, y, g.px, g.py) { g.hurt((38.0 * (1.0 - q / 2.6)).to_i32()) }
+}
+
+fn Game.specks_move(mut g: Game, dt: f32) {
+    let i: u64 = 0
+    while i < g.sp.len() {
+        let s: Speck = g.sp[i]
+        s.x += s.vx * dt
+        s.y += s.vy * dt
+        s.vz -= 7.0 * dt
+        s.z += s.vz * dt
+        s.life -= dt
+        if s.life <= 0.0 || s.z < 0.0 {
+            let last: u64 = g.sp.len() - 1
+            g.sp[i] = g.sp[last]
+            g.sp.truncate(last)
+        } else {
+            g.sp[i] = s
+            i += 1
+        }
+    }
+}
+
+fn Game.pickups(mut g: Game) {
+    for i in 0..g.it.len() {
+        let t: Item = g.it[i]
+        let dx: f32 = t.x - g.px
+        let dy: f32 = t.y - g.py
+        if t.on && t.spr != S_LAMP && dx * dx + dy * dy < 0.3 {
+            let take: bool = true
+            if t.spr == S_CORKS {
+                take = g.ammo < 99
+                if take {
+                    g.ammo = clampi(g.ammo + 12, 0, 99)
+                    g.say(5)
+                }
+            } else if t.spr == S_JUG || t.spr == S_GARLIC {
+                take = g.hp < 100
+                if take {
+                    g.hp = clampi(g.hp + (if t.spr == S_JUG { 30 } else { 12 }), 0, 100)
+                    g.say(if t.spr == S_JUG { 6 } else { 7 })
+                }
+            } else if t.spr == S_KEY {
+                g.key = true
+                g.flow_at = -1
+                g.say(8)
+            } else if t.spr == S_MAGNUM {
+                g.ammo = clampi(g.ammo + 10, 0, 99)
+                g.mag = true
+                g.wep = 1
+                g.say(9)
+            } else {
+                g.score += 500
+                g.found += 1
+                g.say(13)
+            }
+            if take {
+                g.it[i].on = false
+                g.gold = 0.5
+                g.snd(if t.spr == S_KEY || t.spr == S_MAGNUM { F_FANFARE } else if t.spr == S_VINTAGE { F_CLINK } else { F_PICK })
+            }
+        }
+    }
+}

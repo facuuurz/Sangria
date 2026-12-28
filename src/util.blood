@@ -1,0 +1,67 @@
+/// Small shared helpers: colour packing, hashing and noise.
+namespace sg
+
+/// Packs a colour the way a canvas ImageData stores it (R in the low byte).
+@inline
+pub fn rgb(r: i32, g: i32, b: i32) -> u32 {
+    let rr: u32 = clampi(r, 0, 255).to_u32()
+    let gg: u32 = clampi(g, 0, 255).to_u32()
+    let bb: u32 = clampi(b, 0, 255).to_u32()
+    0xff000000 | (bb << 16) | (gg << 8) | rr
+}
+
+/// 0xRRGGBB as written in a style sheet.
+@inline
+pub fn hex(c: u32) -> u32 {
+    0xff000000 | ((c & 0xff) << 16) | (c & 0xff00) | ((c >> 16) & 0xff)
+}
+
+/// Multiplies a colour by `f`, keeping it opaque.
+pub fn shade(c: u32, f: f32) -> u32 {
+    rgb(
+        ((c & 0xff).to_f32() * f).to_i32(),
+        (((c >> 8) & 0xff).to_f32() * f).to_i32(),
+        (((c >> 16) & 0xff).to_f32() * f).to_i32(),
+    )
+}
+
+pub fn mix(a: u32, b: u32, t: f32) -> u32 {
+    let s: f32 = 1.0 - t
+    rgb(
+        ((a & 0xff).to_f32() * s + (b & 0xff).to_f32() * t).to_i32(),
+        (((a >> 8) & 0xff).to_f32() * s + ((b >> 8) & 0xff).to_f32() * t).to_i32(),
+        (((a >> 16) & 0xff).to_f32() * s + ((b >> 16) & 0xff).to_f32() * t).to_i32(),
+    )
+}
+
+@overflow(wrap)
+pub fn hash2(x: i32, y: i32) -> u32 {
+    let h: u32 = x.to_u32() * 374761393 + y.to_u32() * 668265263 + 0x9e3779b9
+    h = (h ^ (h >> 15)) * 0x85ebca6b
+    h = (h ^ (h >> 13)) * 0xc2b2ae35
+    h ^ (h >> 16)
+}
+
+/// Hash as a number in 0..1.
+@inline
+pub fn hf(x: i32, y: i32) -> f32 { (hash2(x, y) & 0xffff).to_f32() / 65535.0 }
+
+@overflow(wrap)
+pub fn xorshift(s: u32) -> u32 {
+    let x: u32 = s
+    x = x ^ (x << 13)
+    x = x ^ (x >> 17)
+    x ^ (x << 5)
+}
+
+@inline
+pub fn fmin(a: f32, b: f32) -> f32 { if a < b { a } else { b } }
+
+@inline
+pub fn fmax(a: f32, b: f32) -> f32 { if a > b { a } else { b } }
+
+@inline
+pub fn clampf(x: f32, lo: f32, hi: f32) -> f32 { fmin(fmax(x, lo), hi) }
+
+@inline
+pub fn clampi(x: i32, lo: i32, hi: i32) -> i32 { if x < lo { lo } else if x > hi { hi } else { x } }

@@ -1,0 +1,9 @@
+/// SANGRIA: a 1992-style shooter. Zero imports, zero dependencies.
+Package {
+    name: "sangria"
+    src: "src"
+    entry: "sg.root"
+    caps: []
+    test_caps: []
+    ffi: Ffi { symbols: ["sg_*"] }
+}

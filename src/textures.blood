@@ -1,0 +1,166 @@
+/// The eleven 64x64 surfaces of the cellar, painted from noise.
+namespace sg
+
+pub const T_STONE: u64 = 0
+pub const T_RACK: u64 = 1
+pub const T_WOOD: u64 = 2
+pub const T_CASK: u64 = 3
+pub const T_BLOODY: u64 = 4
+pub const T_DOOR: u64 = 5
+pub const T_GOLD: u64 = 6
+pub const T_EXIT: u64 = 7
+pub const T_CRACK: u64 = 8
+pub const T_FLOOR: u64 = 9
+pub const T_CEIL: u64 = 10
+pub const TEX_N: u64 = 11
+
+fn brick(x: i32, y: i32, cool: bool) -> u32 {
+    let row: i32 = y / 16
+    let xx: i32 = (x + (row % 2) * 16) % 64
+    let col: i32 = xx / 32
+    let bx: i32 = xx % 32
+    let by: i32 = y % 16
+    let n: f32 = hf(x, y) * 0.16 + hf(x / 3, y / 2 + 90) * 0.14
+    if bx < 2 || by < 2 { return shade(hex(0x2a2430), 0.75 + n) }
+    let tone: f32 = 0.72 + hf(col + 7, row + 31) * 0.3 + n
+    let edge: f32 = if bx == 2 || by == 2 { 1.28 } else if bx == 31 || by == 15 { 0.66 } else { 1.0 }
+    shade(if cool { hex(0x77707f) } else { hex(0x7d5f58) }, tone * edge)
+}
+
+fn plank(x: i32, y: i32, base: u32) -> u32 {
+    let p: i32 = x / 16
+    let bx: i32 = x % 16
+    let wave: f32 = std.f32.sin((y.to_f32() * 0.22) + hf(p, 5) * 9.0) * 1.6
+    let g: f32 = hf((bx.to_f32() + wave).to_i32() + p * 40, y / 9) * 0.26
+    let e: f32 = if bx == 0 { 0.35 } else if bx == 1 { 1.2 } else if bx == 15 { 0.7 } else { 1.0 }
+    shade(base, (0.78 + g + hf(p, 77) * 0.2) * e)
+}
+
+fn drip(x: i32, y: i32, base: u32) -> u32 {
+    let len: f32 = hf(x / 3, 11) * hf(x / 3, 12) * 70.0
+    let yy: f32 = y.to_f32()
+    if yy < len {
+        let f: f32 = if x % 3 == 0 { 1.25 } else { 0.85 }
+        return mix(base, shade(hex(0x8e0f1c), f), if yy > len - 3.0 { 1.0 } else { 0.86 })
+    }
+    base
+}
+
+fn rack(x: i32, y: i32) -> u32 {
+    let bx: i32 = x % 16
+    let by: i32 = y % 16
+    if bx < 2 || by < 2 {
+        let e: f32 = if bx == 0 || by == 0 { 0.6 } else { 1.1 }
+        return shade(hex(0x7a4a26), e * (0.8 + hf(x, y) * 0.3))
+    }
+    let k: f32 = hf(x / 16 + 3, y / 16 + 5)
+    let u: f32 = (bx.to_f32() - 8.5) / 6.2
+    let v: f32 = (by.to_f32() - 8.5) / 6.2
+    let d: f32 = u * u + v * v
+    if k < 0.16 || d > 1.0 { return shade(hex(0x1a0f12), 0.7 + hf(x, y) * 0.4) }
+    let glass: u32 = if k < 0.5 { hex(0x7c1830) } else if k < 0.8 { hex(0x2f5a35) } else { hex(0xb08a35) }
+    if d < 0.2 { return shade(glass, 0.55) }
+    let l: f32 = 0.75 - (u + v) * 0.42
+    if u < -0.2 && v < -0.2 && d > 0.35 && d < 0.6 { return shade(glass, 2.1) }
+    shade(glass, l)
+}
+
+fn cask(x: i32, y: i32) -> u32 {
+    let u: f32 = x.to_f32() - 31.5
+    let v: f32 = y.to_f32() - 30.5
+    let d: f32 = std.f32.sqrt(u * u + v * v)
+    if d > 30.0 {
+        if y > 53 { return plank(y, x, hex(0x5a3319)) }
+        return shade(brick(x, y, false), 0.45)
+    }
+    if d > 26.5 { return shade(hex(0x6d6a74), 1.15 - (u + v) / 90.0 - hf(x, y) * 0.2) }
+    if d > 25.0 { return hex(0x1c0f0a) }
+    let wood: u32 = plank((y + 5) % 64, x, hex(0xa0642f))
+    if x > 28 && x < 35 && y > 42 && y < 48 { return shade(hex(0xc9a14a), 1.2 - (x - 28).to_f32() * 0.1) }
+    if x > 29 && x < 33 && y >= 48 { return hex(0xa01022) }
+    shade(wood, 1.05 - (u + v) / 130.0)
+}
+
+fn door(x: i32, y: i32, gold: bool) -> u32 {
+    if x < 3 || x > 60 || y < 3 { return shade(hex(0x3a2016), 0.8 + hf(x, y) * 0.3) }
+    let band: bool = (y > 9 && y < 17) || (y > 46 && y < 54)
+    if band {
+        let rivet: bool = (x % 12 > 4 && x % 12 < 8) && ((y > 11 && y < 15) || (y > 48 && y < 52))
+        let m: u32 = if gold { hex(0xc79a2e) } else { hex(0x5c5b68) }
+        return shade(m, if rivet { 1.4 } else if y == 10 || y == 47 { 1.25 } else { 0.85 + hf(x, y) * 0.12 })
+    }
+    let u: f32 = x.to_f32() - 50.0
+    let v: f32 = y.to_f32() - 32.0
+    let d: f32 = u * u + v * v
+    if d < 30.0 && d > 11.0 { return if gold { hex(0xffd95a) } else { hex(0xa9a7b5) } }
+    if gold && x > 25 && x < 39 && y > 23 && y < 42 {
+        if x > 30 && x < 34 && y > 28 && y < 38 { return hex(0x140a08) }
+        return shade(hex(0xe0b23c), 1.2 - (y - 23).to_f32() * 0.03)
+    }
+    plank(x, y, hex(0x8a4a24))
+}
+
+fn exit_tex(x: i32, y: i32) -> u32 {
+    let u: f32 = (x.to_f32() - 31.5) / 24.0
+    let inside: bool = std.f32.abs(u) < 1.0 && (y > 26 || u * u + ((y.to_f32() - 26.0) / 20.0) * ((y.to_f32() - 26.0) / 20.0) < 1.0)
+    if !inside { return brick(x, y, true) }
+    let s: i32 = (63 - y) / 7
+    let b: f32 = 0.45 + s.to_f32() * 0.17 - std.f32.abs(u) * 0.25
+    let lip: f32 = if (63 - y) % 7 == 6 { 1.35 } else { 1.0 }
+    shade(hex(0x9fe0a8), b * lip)
+}
+
+fn crack(x: i32, y: i32) -> u32 {
+    let b: u32 = brick(x, y, true)
+    let cx: f32 = 30.0 + std.f32.sin(y.to_f32() * 0.35) * 5.0 + (hf(y / 4, 3) - 0.5) * 9.0
+    let d: f32 = std.f32.abs(x.to_f32() - cx)
+    if y > 8 && y < 58 && d < 1.3 { return hex(0x120c14) }
+    if y > 8 && y < 58 && d < 2.4 { return shade(b, 1.4) }
+    b
+}
+
+fn floor_tex(x: i32, y: i32) -> u32 {
+    let row: i32 = y / 16
+    let xx: i32 = (x + (row % 2) * 8) % 64
+    let bx: i32 = xx % 16
+    let by: i32 = y % 16
+    let n: f32 = hf(x, y) * 0.2 + hf(x / 4, y / 4 + 50) * 0.16
+    if bx < 1 || by < 1 { return shade(hex(0x241a1c), 0.8 + n) }
+    let e: f32 = if bx == 1 || by == 1 { 1.2 } else if bx == 15 || by == 15 { 0.75 } else { 1.0 }
+    shade(hex(0x6a5450), (0.62 + n + hf(xx / 16 + 9, row) * 0.26) * e)
+}
+
+fn ceil_tex(x: i32, y: i32) -> u32 {
+    if y % 32 < 9 {
+        let e: f32 = if y % 32 == 0 { 0.4 } else if y % 32 == 8 { 1.25 } else { 0.9 }
+        return shade(plank(y % 32, x, hex(0x55331f)), e)
+    }
+    shade(hex(0x3f3238), 0.6 + hf(x, y) * 0.2 + hf(x / 5, y / 5) * 0.2)
+}
+
+fn texel(t: u64, x: i32, y: i32) -> u32 {
+    if t == T_STONE { return brick(x, y, true) }
+    if t == T_RACK { return rack(x, y) }
+    if t == T_WOOD {
+        if y < 5 || (y > 36 && y < 41) || y > 58 { return shade(hex(0x6e3c1e), if y == 0 || y == 37 || y == 59 { 1.35 } else { 0.8 + hf(x / 5, y) * 0.2 }) }
+        return if y < 37 { shade(hex(0x5e1a2a), 0.8 + hf(x, y) * 0.14 + (if (x + y) % 16 < 2 || (x + 64 - y) % 16 < 2 { 0.4 } else { 0.0 })) } else { plank(x, y, hex(0x7d4422)) }
+    }
+    if t == T_CASK { return cask(x, y) }
+    if t == T_BLOODY { return drip(x, y, brick(x, y, false)) }
+    if t == T_DOOR { return door(x, y, false) }
+    if t == T_GOLD { return door(x, y, true) }
+    if t == T_EXIT { return exit_tex(x, y) }
+    if t == T_CRACK { return crack(x, y) }
+    if t == T_FLOOR { return floor_tex(x, y) }
+    ceil_tex(x, y)
+}
+
+pub fn make_textures() -> Vec<u32> {
+    let v: Vec<u32> = Vec.with_capacity<u32>(TEX_N * 4096)
+    for t in 0..TEX_N {
+        for y: i32 in 0..64 {
+            for x: i32 in 0..64 { v.push(texel(t, x, y)) }
+        }
+    }
+    v
+}

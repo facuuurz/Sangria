@@ -1,0 +1,47 @@
+namespace sg
+
+fn play_through(seed: u32, diff: i32) -> (i32, i32) {
+    let g: Game = Game.new(seed)
+    g.diff = diff
+    g.begin()
+    let b: Bot = Bot.new()
+    let deaths: i32 = 0
+    for _i: i32 in 0..72000 {
+        let was: i32 = g.state
+        let inp: Input = b.think(g, 0.0166)
+        g.step(inp)
+        if g.state == ST_DEAD && was == ST_PLAY { deaths += 1 }
+        if g.state == ST_WIN { return (g.kills, deaths) }
+    }
+    (-1, deaths)
+}
+
+test "a bot can finish all three levels" {
+    let (kills, _deaths) = play_through(29, 1)
+    assert kills == 16
+}
+
+test "the hard setting can be finished too" {
+    let (kills, _deaths) = play_through(11, 2)
+    assert kills == 16
+}
+
+test "the gold door stays shut without the key" {
+    let g: Game = Game.new(1)
+    g.begin()
+    g.px = 22.5
+    g.py = 26.5
+    for _i: i32 in 0..120 { g.step(Input { keys: 0, mx: 0.0, my: 0.0, turn: 0.0, dt: 0.0166 }) }
+    assert g.open[26 * 32 + 23] == 0.0
+    g.key = true
+    for _i: i32 in 0..60 { g.step(Input { keys: 0, mx: 0.0, my: 0.0, turn: 0.0, dt: 0.0166 }) }
+    assert g.open[26 * 32 + 23] > 0.9
+}
+
+test "running out of health ends the round" {
+    let g: Game = Game.new(1)
+    g.begin()
+    g.hurt(200)
+    g.step(Input { keys: 0, mx: 0.0, my: 0.0, turn: 0.0, dt: 0.0166 })
+    assert g.state == ST_DEAD && g.hp == 0
+}

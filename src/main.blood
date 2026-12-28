@@ -1,0 +1,46 @@
+/// SANGRIA. The page owns the canvas, the keyboard and the speakers; everything else happens here.
+namespace sg
+
+/// Creates a game and returns its handle.
+@export("sg_open")
+pub fn sg_open(seed: u32, english: u32) -> u64 {
+    let g: Game = Game.new(seed)
+    g.en_lang = english != 0
+    std.hot.box_new<Game>(move g)
+}
+
+/// Advances one frame, paints 320x200 RGBA pixels and returns the sounds to play as bits.
+@export("sg_frame")
+pub fn sg_frame(h: u64, keys: u32, mx: f32, my: f32, turn: f32, dt: f32, mut out: [u32]) -> u32 {
+    let .Some(g) = std.hot.try_box_take<Game>(h) else { return 0 }
+    g.ev = 0
+    g.step(Input { keys, mx, my, turn, dt })
+    g.draw(mut out)
+    let ev: u32 = g.ev
+    let _ = std.hot.try_box_put<Game>(h, move g)
+    ev
+}
+
+/// Reads one number for the page: 0 state, 1 level, 2 score, 3 kills, 4 vampires, 5 seconds, 6 difficulty.
+@export("sg_info")
+pub fn sg_info(h: u64, what: u32) -> i32 {
+    let .Some(g) = std.hot.try_box_take<Game>(h) else { return -1 }
+    let v: i32 = if what == 0 { g.state } else if what == 1 { g.level } else if what == 2 { g.score } else if what == 3 { g.all_kills } else if what == 4 { g.all_kill_n } else if what == 5 { g.total.to_i32() } else { g.diff }
+    let _ = std.hot.try_box_put<Game>(h, move g)
+    v
+}
+
+/// Sets the language (what 0) or, on the title, the difficulty (what 1).
+@export("sg_set")
+pub fn sg_set(h: u64, what: u32, v: i32) {
+    let .Some(g) = std.hot.try_box_take<Game>(h) else { return }
+    if what == 0 { g.en_lang = v != 0 } else if g.state == ST_TITLE { g.diff = clampi(v, 0, 2) }
+    let _ = std.hot.try_box_put<Game>(h, move g)
+}
+
+/// Fills mono 22050 Hz samples: effect `id`, or the tune when `id` is 100. Returns the length.
+@export("sg_sound")
+pub fn sg_sound(id: u32, mut out: [f32]) -> u32 { if id == 100 { tune(mut out) } else { effect(id, mut out) } }
+
+@export("sg_root")
+pub fn root(flag: u32) -> u32 { flag }

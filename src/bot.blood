@@ -1,0 +1,112 @@
+/// A plain-minded player used by the tests to finish the game. Not part of the shipped module.
+namespace sg
+
+pub struct Bot {
+    pub stuck: f32
+    pub ox: f32
+    pub oy: f32
+    pub flip: f32
+    pub deaths: i32
+}
+
+pub fn Bot.new() -> Bot { Bot { stuck: 0.0, ox: 0.0, oy: 0.0, flip: 1.0, deaths: 0 } }
+
+/// First cell on the way to `to`, following the distances that already lead to the player.
+fn Bot.towards(g: Game, to: i32) -> i32 {
+    let c: i32 = to
+    if g.flow[c.to_u64()] >= 9999 { return -1 }
+    while g.flow[c.to_u64()] > 1 {
+        let best: i32 = c
+        for k: i32 in 0..4 {
+            let n: i32 = c + (if k == 0 { 1 } else if k == 1 { -1 } else if k == 2 { MW } else { -MW })
+            if n >= 0 && n < 1024 && g.flow[n.to_u64()] < g.flow[best.to_u64()] { best = n }
+        }
+        if best == c { return -1 }
+        c = best
+    }
+    c
+}
+
+fn Bot.goal(g: Game) -> i32 {
+    let best: i32 = -1
+    let score: i32 = 9999
+    for i in 0..g.it.len() {
+        let t: Item = g.it[i]
+        let c: i32 = cell(t.x, t.y)
+        let want: bool = t.on && ((t.spr == S_KEY || t.spr == S_MAGNUM || t.spr == S_VINTAGE) || (t.spr == S_CORKS && g.ammo < 60) || ((t.spr == S_JUG || t.spr == S_GARLIC) && g.hp < 75))
+        if want && g.flow[c.to_u64()] < score {
+            score = g.flow[c.to_u64()]
+            best = c
+        }
+    }
+    if best >= 0 { return best }
+    for i in 0..g.en.len() {
+        let e: Enemy = g.en[i]
+        let c: i32 = cell(e.x, e.y)
+        if e.act < A_FALL && g.flow[c.to_u64()] < score {
+            score = g.flow[c.to_u64()]
+            best = c
+        }
+    }
+    if best >= 0 { return best }
+    for i: i32 in 0..1024 {
+        if g.map[i.to_u64()] == 'X' { return if i % MW > 0 && g.map[(i - 1).to_u64()] == '.' { i - 1 } else { i + 1 } }
+    }
+    -1
+}
+
+pub fn Bot.think(mut b: Bot, g: Game, dt: f32) -> Input {
+    if g.state != ST_PLAY { return Input { keys: if (g.clock * 4.0).to_i32() % 2 == 0 { K_FIRE } else { 0 }, mx: 0.0, my: 0.0, turn: 0.0, dt } }
+    let foe: i32 = -1
+    let near: f32 = 12.0
+    for i in 0..g.en.len() {
+        let e: Enemy = g.en[i]
+        let d: f32 = std.f32.sqrt((e.x - g.px) * (e.x - g.px) + (e.y - g.py) * (e.y - g.py))
+        if e.act < A_FALL && d < near && g.sees(g.px, g.py, e.x, e.y) {
+            near = d
+            foe = i.to_i32()
+        }
+    }
+    let tx: f32 = g.px
+    let ty: f32 = g.py
+    let keys: u32 = 0
+    if foe >= 0 {
+        tx = g.en[foe.to_u64()].x
+        ty = g.en[foe.to_u64()].y
+    } else {
+        let to: i32 = Bot.goal(g)
+        if to >= 0 {
+            let n: i32 = Bot.towards(g, to)
+            if n >= 0 {
+                tx = (n % MW).to_f32() + 0.5
+                ty = (n / MW).to_f32() + 0.5
+            }
+        }
+    }
+    let da: f32 = angle(ty - g.py, tx - g.px) - g.pa
+    while da > 3.1416 { da -= 6.2832 }
+    while da < -3.1416 { da += 6.2832 }
+    let turn: f32 = clampf(da, -5.0 * dt, 5.0 * dt)
+    let moved: f32 = std.f32.abs(g.px - b.ox) + std.f32.abs(g.py - b.oy)
+    b.ox = g.px
+    b.oy = g.py
+    b.stuck = if moved < 0.008 { b.stuck + dt } else { 0.0 }
+    let mx: f32 = 0.0
+    let my: f32 = 0.0
+    if foe >= 0 {
+        if std.f32.abs(da) < 0.12 { keys = K_FIRE }
+        if b.stuck > 0.2 {
+            b.flip = 0.0 - b.flip
+            b.stuck = 0.0
+        }
+        mx = if std.f32.sin(g.clock * 1.9) > 0.0 { b.flip } else { 0.0 - b.flip }
+        my = if near < 3.0 { -0.7 } else if near > 6.0 { 0.6 } else { 0.0 }
+    } else {
+        my = if std.f32.abs(da) < 0.5 { 1.0 } else { 0.0 }
+        if b.stuck > 1.0 {
+            keys = K_FIRE
+            mx = if (g.clock * 2.0).to_i32() % 2 == 0 { 1.0 } else { -1.0 }
+        }
+    }
+    Input { keys, mx, my, turn, dt }
+}

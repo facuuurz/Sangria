@@ -1,0 +1,372 @@
+/// Every creature, item and weapon, drawn with the software canvas.
+namespace sg
+
+/// Four creatures of six poses each come first: walk A, walk B, attack, pain, falling, ashes.
+pub const S_CORKS: u64 = 24
+pub const S_JUG: u64 = 25
+pub const S_GARLIC: u64 = 26
+pub const S_KEY: u64 = 27
+pub const S_MAGNUM: u64 = 28
+pub const S_VINTAGE: u64 = 29
+pub const S_BARREL: u64 = 30
+pub const S_LAMP: u64 = 31
+pub const S_BOLT: u64 = 32
+pub const S_BOOM: u64 = 34
+pub const SPR_N: u64 = 37
+
+const PALE: u32 = 0xffb9cfd8
+const INK: u32 = 0xff140812
+
+fn fangs(mut c: Cv, x: f32, y: f32, w: f32) {
+    c.disc(x, y, w, w * 0.55, hex(0x3a0610))
+    c.tri(x - w * 0.6, y - 1.0, x - w * 0.15, y - 1.0, x - w * 0.4, y + 2.5, hex(0xffffff))
+    c.tri(x + w * 0.15, y - 1.0, x + w * 0.6, y - 1.0, x + w * 0.4, y + 2.5, hex(0xffffff))
+}
+
+fn eyes(mut c: Cv, x: f32, y: f32, gap: f32) {
+    c.disc(x - gap, y, 2.0, 1.4, hex(0x4a0a18))
+    c.disc(x + gap, y, 2.0, 1.4, hex(0x4a0a18))
+    c.disc(x - gap, y, 1.1, 1.0, hex(0xff3b2a))
+    c.disc(x + gap, y, 1.1, 1.0, hex(0xff3b2a))
+}
+
+fn ashes(mut c: Cv, cloth: u32, w: f32) {
+    c.ell(32.0, 60.0, w, 4.5, cloth)
+    c.ell(30.0, 57.0, w * 0.6, 4.0, hex(0x9a8f98))
+    c.ell(38.0, 59.0, w * 0.4, 3.0, hex(0x7d727c))
+    c.ell(24.0, 59.5, 3.5, 3.0, PALE)
+    c.put(23, 59, INK)
+    c.put(25, 59, INK)
+}
+
+/// The waiter: tail coat, burgundy vest, and a glass he should not be throwing.
+fn waiter(mut c: Cv, pose: u64) {
+    if pose == 5 {
+        ashes(mut c, hex(0x2c1424), 17.0)
+        return
+    }
+    let drop: f32 = if pose == 4 { 15.0 } else { 0.0 }
+    let lean: f32 = if pose == 3 { 4.0 } else { 0.0 }
+    let s: f32 = if pose == 0 { 3.0 } else if pose == 1 { -3.0 } else { 0.0 }
+    let foot: i32 = 62
+    let top: i32 = 22 + drop.to_i32()
+    c.trap(top, 21.0 + lean, 43.0 + lean, 60, 12.0 - s, 52.0 - s, hex(0x3b1530))
+    c.trap(top + 4, 24.0 + lean, 40.0 + lean, 58, 17.0 - s, 47.0 - s, hex(0xa3182c))
+    if pose != 4 {
+        c.limb(28.0, 44.0, 27.0 - s * 0.5, 58.0 + s * 0.4, 3.2, hex(0x2a2433))
+        c.limb(36.0, 44.0, 37.0 - s * 0.5, 58.0 - s * 0.4, 3.2, hex(0x2a2433))
+        c.ell(26.0 - s * 0.5, foot.to_f32() - 1.5, 4.5, 2.4, hex(0x3d3340))
+        c.ell(38.0 - s * 0.5, foot.to_f32() - 1.5, 4.5, 2.4, hex(0x3d3340))
+    }
+    c.trap(top, 24.0 + lean, 40.0 + lean, top + 24, 25.0, 39.0, hex(0x7e1c34))
+    c.tri(27.0 + lean, top.to_f32(), 37.0 + lean, top.to_f32(), 32.0, top.to_f32() + 14.0, hex(0xf0e6ea))
+    c.tri(28.0 + lean, top.to_f32() + 1.0, 28.0 + lean, top.to_f32() + 6.0, 32.0 + lean, top.to_f32() + 3.5, INK)
+    c.tri(36.0 + lean, top.to_f32() + 1.0, 36.0 + lean, top.to_f32() + 6.0, 32.0 + lean, top.to_f32() + 3.5, INK)
+    c.put(32, top + 17, hex(0xffd95a))
+    c.put(32, top + 21, hex(0xffd95a))
+    let hx: f32 = 32.0 + lean * 1.6
+    let hy: f32 = 14.0 + drop
+    c.tri(23.0 + lean, top.to_f32() + 2.0, 17.0 + lean, hy - 3.0, 29.0 + lean, top.to_f32() + 2.0, hex(0xc02338))
+    c.tri(41.0 + lean, top.to_f32() + 2.0, 47.0 + lean, hy - 3.0, 35.0 + lean, top.to_f32() + 2.0, hex(0x8c1527))
+    c.tri(hx - 6.0, hy, hx - 12.0, hy - 4.0, hx - 6.0, hy + 4.0, PALE)
+    c.tri(hx + 6.0, hy, hx + 12.0, hy - 4.0, hx + 6.0, hy + 4.0, shade(PALE, 0.7))
+    c.ell(hx, hy, 7.5, 9.0, PALE)
+    c.ell(hx, hy - 6.5, 7.8, 4.2, hex(0x2c2238))
+    c.tri(hx - 4.0, hy - 4.5, hx + 4.0, hy - 4.5, hx, hy + 0.5, hex(0x1c1426))
+    eyes(mut c, hx, hy + 1.0, 3.2)
+    fangs(mut c, hx, hy + 5.5, if pose == 2 || pose == 3 { 3.6 } else { 2.6 })
+    if pose == 2 {
+        c.limb(41.0, 26.0, 51.0, 13.0, 3.0, hex(0x33203a))
+        c.ell(52.0, 11.0, 2.8, 2.8, PALE)
+        c.ell(54.0, 6.0, 5.0, 5.0, hex(0xe02338))
+        c.disc(52.5, 4.5, 1.5, 1.5, hex(0xffb0a0))
+        c.limb(23.0, 26.0, 13.0, 34.0, 3.0, hex(0x33203a))
+        c.ell(12.0, 35.0, 2.8, 2.8, PALE)
+    } else if pose == 3 {
+        c.limb(24.0, 27.0, 14.0, 18.0, 3.0, hex(0x33203a))
+        c.limb(42.0, 27.0, 52.0, 20.0, 3.0, hex(0x33203a))
+        c.ell(13.0, 16.0, 2.8, 2.8, PALE)
+        c.ell(53.0, 18.0, 2.8, 2.8, PALE)
+        c.disc(33.0, 34.0, 4.0, 5.0, hex(0xd01226))
+    } else {
+        c.limb(23.0, 26.0 + drop, 18.0, 40.0 + drop, 3.0, hex(0x33203a))
+        c.ell(18.0, 42.0 + drop, 2.8, 2.8, PALE)
+        c.limb(41.0, 26.0 + drop, 47.0, 35.0 + drop, 3.0, hex(0x33203a))
+        c.ell(48.0, 34.0 + drop, 2.8, 2.8, PALE)
+        if pose != 4 {
+            c.rect(48, 28, 1, 6, hex(0xdfe8f0))
+            c.ell(48.5, 25.0, 3.6, 4.2, hex(0xc21c32))
+            c.disc(47.2, 23.5, 1.0, 1.4, hex(0xffc2b8))
+        }
+    }
+}
+
+fn bat(mut c: Cv, pose: u64) {
+    let fur: u32 = hex(0x6b3f7d)
+    let skin: u32 = hex(0x96405c)
+    if pose == 5 {
+        c.ell(32.0, 60.5, 13.0, 3.2, fur)
+        c.ell(26.0, 58.5, 4.0, 3.0, skin)
+        return
+    }
+    let y: f32 = if pose == 4 { 48.0 } else { 30.0 }
+    let up: f32 = if pose == 0 || pose == 2 { -13.0 } else { 9.0 }
+    for i: i32 in 0..2 {
+        let d: f32 = if i == 0 { -1.0 } else { 1.0 }
+        let k: u32 = if i == 0 { skin } else { shade(skin, 0.72) }
+        c.tri(32.0 + d * 5.0, y - 3.0, 32.0 + d * 17.0, y + up, 32.0 + d * 15.0, y + 9.0 + up * 0.3, k)
+        c.tri(32.0 + d * 17.0, y + up, 32.0 + d * 30.0, y + up * 0.5 + 2.0, 32.0 + d * 24.0, y + 12.0 + up * 0.4, shade(k, 0.85))
+        c.tri(32.0 + d * 17.0, y + up, 32.0 + d * 24.0, y + 12.0 + up * 0.4, 32.0 + d * 13.0, y + 7.0, k)
+        c.limb(32.0 + d * 5.0, y - 3.0, 32.0 + d * 17.0, y + up, 1.3, fur)
+        c.limb(32.0 + d * 17.0, y + up, 32.0 + d * 30.0, y + up * 0.5 + 2.0, 1.1, fur)
+        c.tri(32.0 + d * 2.0, y - 6.0, 32.0 + d * 8.0, y - 5.0, 32.0 + d * 7.0, y - 15.0, fur)
+    }
+    c.ell(32.0, y + 2.0, 8.0, 9.5, fur)
+    eyes(mut c, 32.0, y - 1.0, 3.2)
+    fangs(mut c, 32.0, y + 5.0, if pose == 2 { 4.6 } else { 3.2 })
+    if pose == 3 || pose == 4 { c.disc(35.0, y + 3.0, 3.0, 3.0, hex(0xe01428)) }
+}
+
+/// The cooper: he wears his work.
+fn cooper(mut c: Cv, pose: u64) {
+    let wood: u32 = hex(0xa5672f)
+    if pose == 5 {
+        ashes(mut c, wood, 21.0)
+        c.rect(12, 53, 26, 3, hex(0x6d6a74))
+        c.limb(42.0, 58.0, 54.0, 54.0, 2.0, wood)
+        return
+    }
+    let drop: f32 = if pose == 4 { 12.0 } else { 0.0 }
+    let s: f32 = if pose == 0 { 2.5 } else if pose == 1 { -2.5 } else { 0.0 }
+    if pose != 4 {
+        c.limb(25.0, 50.0, 24.0, 59.0 + s * 0.4, 4.0, hex(0x43384c))
+        c.limb(39.0, 50.0, 40.0, 59.0 - s * 0.4, 4.0, hex(0x43384c))
+        c.ell(23.0, 61.0, 5.5, 2.6, hex(0x2c222c))
+        c.ell(41.0, 61.0, 5.5, 2.6, hex(0x2c222c))
+    }
+    c.ell(32.0, 12.0 + drop, 8.5, 9.0, PALE)
+    c.tri(24.0, 12.0 + drop, 17.0, 8.0 + drop, 24.0, 16.0 + drop, PALE)
+    c.tri(40.0, 12.0 + drop, 47.0, 8.0 + drop, 40.0, 16.0 + drop, shade(PALE, 0.7))
+    eyes(mut c, 32.0, 11.0 + drop, 3.6)
+    fangs(mut c, 32.0, 18.0 + drop, 4.0)
+    c.limb(26.0, 15.5 + drop, 21.0, 20.0 + drop, 1.6, hex(0x5a3020))
+    c.limb(38.0, 15.5 + drop, 43.0, 20.0 + drop, 1.6, hex(0x5a3020))
+    let y0: i32 = 22 + drop.to_i32()
+    for y in y0..54 {
+        let t: f32 = (y - y0).to_f32() / (54 - y0).to_f32() * 2.0 - 1.0
+        let w: f32 = 19.0 - t * t * 5.0
+        for x in (32.0 - w).to_i32()..(32.0 + w).to_i32() {
+            let u: f32 = (x.to_f32() - 32.0) / w
+            let stave: bool = ((u * 4.0 + 8.0) * 8.0).to_i32() % 8 == 0
+            let hoop: bool = (y - y0) % 14 > 3 && (y - y0) % 14 < 7
+            let l: f32 = 1.12 - std.f32.abs(u + 0.3) * 0.62 + hf(x, y / 5) * 0.12
+            c.put(x, y, shade(if hoop { hex(0x7d7a86) } else { wood }, if stave && !hoop { l * 0.55 } else { l }))
+        }
+    }
+    if pose == 3 { c.disc(30.0, 38.0, 5.0, 5.0, hex(0xd01226)) }
+    let raise: f32 = if pose == 2 { -20.0 } else { 0.0 }
+    c.limb(14.0, 28.0 + drop, 9.0, 40.0 + drop, 4.2, PALE)
+    c.limb(50.0, 28.0 + drop, 55.0, 39.0 + drop + raise, 4.2, shade(PALE, 0.86))
+    c.limb(55.0, 42.0 + drop + raise, 57.0, 27.0 + drop + raise, 1.6, hex(0x6a3d1c))
+    c.rect(49, (19.0 + drop + raise).to_i32(), 14, 9, hex(0x8b8896))
+    c.rect(49, (19.0 + drop + raise).to_i32(), 14, 2, hex(0xc9c7d4))
+}
+
+/// The Count: silver hair, gold trim, bottomless goblet.
+fn count(mut c: Cv, pose: u64) {
+    if pose == 5 {
+        ashes(mut c, hex(0x5a1650), 24.0)
+        c.ell(44.0, 57.0, 4.0, 4.0, hex(0xe0b23c))
+        return
+    }
+    let drop: f32 = if pose == 4 { 14.0 } else { 0.0 }
+    let s: f32 = if pose == 0 { 2.0 } else if pose == 1 { -2.0 } else { 0.0 }
+    let top: i32 = 21 + drop.to_i32()
+    c.trap(top, 17.0, 47.0, 63, 5.0 + s, 59.0 + s, hex(0x4a1a5c))
+    c.trap(top + 3, 21.0, 43.0, 62, 13.0 + s, 51.0 + s, hex(0xb01830))
+    c.trap(top + 1, 23.0, 41.0, 60, 22.0, 42.0, hex(0x35243f))
+    c.rect(31, top + 6, 2, 34 - drop.to_i32(), hex(0xe0b23c))
+    c.tri(26.0, top.to_f32(), 38.0, top.to_f32(), 32.0, top.to_f32() + 15.0, hex(0xf4ecf0))
+    c.ell(32.0, top.to_f32() + 6.0, 2.6, 2.6, hex(0xff2b3c))
+    let hy: f32 = 13.0 + drop
+    c.tri(20.0, top.to_f32() + 3.0, 10.0, hy - 7.0, 29.0, top.to_f32() + 2.0, hex(0xd02a40))
+    c.tri(44.0, top.to_f32() + 3.0, 54.0, hy - 7.0, 35.0, top.to_f32() + 2.0, hex(0x931a2e))
+    c.limb(25.0, hy - 3.0, 22.0, hy + 12.0, 3.2, hex(0xcfcfe0))
+    c.limb(39.0, hy - 3.0, 42.0, hy + 12.0, 3.2, hex(0xa5a5bb))
+    c.ell(32.0, hy, 7.5, 9.5, PALE)
+    c.ell(32.0, hy - 6.5, 8.4, 4.4, hex(0xdcdcec))
+    c.tri(28.0, hy - 4.0, 36.0, hy - 4.0, 32.0, hy + 0.5, hex(0xc4c4d8))
+    eyes(mut c, 32.0, hy + 1.0, 3.3)
+    fangs(mut c, 32.0, hy + 6.0, if pose == 2 { 4.2 } else { 3.2 })
+    let arm: u32 = hex(0x3c1f4c)
+    if pose == 2 || pose == 3 {
+        c.limb(20.0, 26.0, 8.0, 14.0, 3.4, arm)
+        c.limb(44.0, 26.0, 56.0, 14.0, 3.4, arm)
+        c.ell(7.0, 12.0, 3.2, 3.2, PALE)
+        c.ell(57.0, 12.0, 3.2, 3.2, PALE)
+        if pose == 2 {
+            c.ell(7.0, 6.0, 5.0, 5.0, hex(0xff3040))
+            c.ell(57.0, 6.0, 5.0, 5.0, hex(0xff3040))
+        } else { c.disc(32.0, 36.0, 5.0, 5.0, hex(0xe01428)) }
+    } else {
+        c.limb(20.0, 26.0 + drop, 15.0, 40.0 + drop, 3.4, arm)
+        c.ell(15.0, 42.0 + drop, 3.0, 3.0, PALE)
+        c.limb(44.0, 26.0 + drop, 51.0, 33.0 + drop, 3.4, arm)
+        c.ell(52.0, 32.0 + drop, 3.0, 3.0, PALE)
+        c.rect(51, 25 + drop.to_i32(), 3, 6, hex(0xe0b23c))
+        c.ell(52.5, 21.0 + drop, 5.0, 5.0, hex(0xe8bc48))
+        c.disc(52.5, 18.5 + drop, 4.0, 1.6, hex(0xb0142a))
+    }
+}
+
+fn bottle(mut c: Cv, cx: f32, foot: f32, k: f32, glass: u32, foil: u32, label: u32) {
+    let y: i32 = (foot - 20.0 * k).to_i32()
+    c.trap(y, cx - 5.0 * k, cx + 5.0 * k, foot.to_i32(), cx - 5.0 * k, cx + 5.0 * k, glass)
+    c.ell(cx, foot - 20.0 * k, 5.0 * k, 4.5 * k, glass)
+    c.trap((foot - 34.0 * k).to_i32(), cx - 1.8 * k, cx + 1.8 * k, (foot - 21.0 * k).to_i32(), cx - 2.2 * k, cx + 2.4 * k, foil)
+    c.trap((foot - 15.0 * k).to_i32(), cx - 5.0 * k, cx + 5.0 * k, (foot - 5.0 * k).to_i32(), cx - 5.0 * k, cx + 5.0 * k, label)
+}
+
+fn item(mut c: Cv, s: u64) {
+    if s == S_CORKS {
+        for i: i32 in 0..7 {
+            let x: f32 = 18.0 + (i * 9 % 28).to_f32()
+            let y: f32 = 60.0 - (i / 3).to_f32() * 5.0
+            c.limb(x, y, x + 5.0, y - 2.0, 3.0, hex(0xd8a86a))
+            c.ell(x + 6.0, y - 2.2, 2.4, 2.8, hex(0xf0cf9a))
+        }
+    } else if s == S_JUG {
+        c.limb(45.0, 38.0, 52.0, 44.0, 1.8, hex(0xcfe4ea))
+        c.limb(52.0, 44.0, 46.0, 55.0, 1.8, hex(0xcfe4ea))
+        c.trap(32, 20.0, 44.0, 62, 17.0, 47.0, hex(0xc8dfe6))
+        c.trap(39, 21.0, 43.0, 60, 19.0, 45.0, hex(0xc41a34))
+        c.ell(28.0, 42.0, 5.0, 5.0, hex(0xff9a2e))
+        c.disc(28.0, 42.0, 3.0, 3.0, hex(0xffc766))
+        c.ell(38.0, 48.0, 4.0, 4.0, hex(0xff9a2e))
+        c.ell(29.0, 53.0, 3.0, 3.0, hex(0x9ad25a))
+        c.rect(22, 34, 2, 24, hex(0xf4fbff))
+    } else if s == S_GARLIC {
+        c.ell(26.0, 56.0, 6.0, 6.5, hex(0xe9dfe6))
+        c.ell(38.0, 56.0, 6.0, 6.5, hex(0xd8cbd6))
+        c.ell(32.0, 55.0, 7.0, 7.5, hex(0xfff6fa))
+        c.limb(32.0, 49.0, 34.0, 42.0, 1.5, hex(0xb9c48a))
+        c.limb(32.0, 50.0, 32.0, 61.0, 0.7, hex(0xc9a9c4))
+    } else if s == S_KEY {
+        c.ell(32.0, 44.0, 8.0, 8.0, hex(0xffd045))
+        c.disc(32.0, 44.0, 4.0, 4.0, 0)
+        c.limb(32.0, 52.0, 32.0, 62.0, 1.8, hex(0xffd045))
+        c.rect(34, 55, 5, 2, hex(0xffd045))
+        c.rect(34, 60, 6, 2, hex(0xe0aa2c))
+    } else if s == S_MAGNUM {
+        bottle(mut c, 32.0, 62.0, 1.6, hex(0x2c3a2c), hex(0xf0c040), hex(0xf4e6c0))
+        c.rect(28, 47, 8, 2, hex(0xa01022))
+    } else if s == S_VINTAGE {
+        bottle(mut c, 32.0, 62.0, 1.05, hex(0x9a1c3c), hex(0xffe07a), hex(0xffd95a))
+        c.put(27, 44, hex(0xffffff))
+    } else if s == S_BARREL {
+        for y: i32 in 22..63 {
+            let t: f32 = (y - 42).to_f32() / 20.0
+            let w: f32 = 16.0 - t * t * 4.0
+            for x in (32.0 - w).to_i32()..(32.0 + w).to_i32() {
+                let u: f32 = (x.to_f32() - 32.0) / w
+                let hoop: bool = (y > 26 && y < 30) || (y > 54 && y < 58)
+                let l: f32 = 1.15 - std.f32.abs(u + 0.3) * 0.7 + hf(x / 5, y / 7) * 0.16
+                c.put(x, y, shade(if hoop { hex(0x77747f) } else { hex(0x9c3a2a) }, l))
+            }
+        }
+        c.disc(32.0, 22.0, 12.0, 3.0, hex(0x5a2018))
+        c.tri(32.0, 35.0, 24.0, 49.0, 40.0, 49.0, hex(0xffd045))
+        c.rect(31, 39, 2, 5, INK)
+        c.rect(31, 46, 2, 2, INK)
+    } else if s == S_LAMP {
+        c.rect(31, 0, 2, 9, hex(0x4a4652))
+        c.tri(32.0, 6.0, 23.0, 14.0, 41.0, 14.0, hex(0x6a6674))
+        c.ell(32.0, 19.0, 7.0, 7.0, hex(0xffd98a))
+        c.disc(32.0, 19.5, 3.6, 4.5, hex(0xfffbe0))
+        c.rect(25, 25, 14, 2, hex(0x5a5664))
+    } else if s < S_BOOM {
+        let r: f32 = if s == S_BOLT { 11.0 } else { 9.0 }
+        c.disc(32.0, 32.0, r + 4.0, r + 3.0, hex(0x7a0a1c))
+        c.disc(32.0, 32.0, r, r, hex(0xe01c34))
+        c.disc(30.0, 30.0, r * 0.55, r * 0.55, hex(0xff8a6a))
+        c.disc(29.0, 29.0, r * 0.25, r * 0.25, hex(0xfff0d0))
+        for i: i32 in 0..5 { c.disc(14.0 + hf(i, s.to_i32()) * 36.0, 14.0 + hf(i, 9 + s.to_i32()) * 36.0, 1.8, 1.8, hex(0xc01428)) }
+    } else {
+        let k: i32 = (s - S_BOOM).to_i32()
+        for i: i32 in 0..26 {
+            let a: f32 = hf(i, 3) * 6.283
+            let d: f32 = hf(i, 4) * (10.0 + k.to_f32() * 8.0)
+            let r: f32 = 4.0 + hf(i, 5) * (9.0 - k.to_f32() * 2.5)
+            let col: u32 = if i % 3 == 0 { hex(0xffe9a0) } else if i % 3 == 1 { hex(0xff7a2a) } else { hex(0xc01a30) }
+            c.disc(32.0 + std.f32.cos(a) * d, 32.0 + std.f32.sin(a) * d, r, r, shade(col, 1.0 - k.to_f32() * 0.18))
+        }
+    }
+}
+
+pub fn make_sprites() -> Vec<u32> {
+    let v: Vec<u32> = Vec.with_capacity<u32>(SPR_N * 4096)
+    for s in 0..SPR_N {
+        let c: Cv = Cv.new(64, 64)
+        if s < 6 { waiter(mut c, s) } else if s < 12 { bat(mut c, s - 6) } else if s < 18 { cooper(mut c, s - 12) } else if s < 24 { count(mut c, s - 18) } else { item(mut c, s) }
+        if s < S_BOLT { c.rim(INK) }
+        for i: u64 in 0..4096 { v.push(c.px[i]) }
+    }
+    v
+}
+
+pub const GUN_W: i32 = 144
+pub const GUN_H: i32 = 112
+
+fn fingers(mut c: Cv, x: f32, y: f32, d: f32) {
+    let skin: u32 = hex(0xd99a72)
+    c.limb(x + d * 20.0, y + 46.0, x + d * 4.0, y + 12.0, 12.0, hex(0x6d2436))
+    c.ell(x, y + 6.0, 13.0, 12.0, skin)
+    for i: i32 in 0..4 { c.limb(x + d * 4.0, y - 4.0 + i.to_f32() * 6.0, x - d * 11.0, y - 6.0 + i.to_f32() * 6.0, 3.6, skin) }
+}
+
+/// First person bottle. `big` is the magnum; `fire` adds the foam.
+fn gun(big: bool, fire: bool) -> Cv {
+    let c: Cv = Cv.new(GUN_W, GUN_H)
+    let glass: u32 = if big { hex(0x24382a) } else { hex(0x2f6b3c) }
+    let foil: u32 = if big { hex(0xb01c34) } else { hex(0xe8bc48) }
+    let k: f32 = if big { 1.42 } else { 1.0 }
+    let cx: f32 = 72.0
+    let neck: i32 = if big { 26 } else { 36 }
+    let kick: i32 = if fire { 6 } else { 0 }
+    fingers(mut c, cx + 19.0 * k, 82.0 + kick.to_f32(), 1.0)
+    if big { fingers(mut c, cx - 21.0 * k, 92.0, -1.0) }
+    c.trap(neck + 26 + kick, cx - 7.0 * k, cx + 7.0 * k, neck + 48 + kick, cx - 21.0 * k, cx + 21.0 * k, glass)
+    c.trap(neck + 48 + kick, cx - 21.0 * k, cx + 21.0 * k, 112, cx - 25.0 * k, cx + 25.0 * k, glass)
+    c.trap(neck + 3 + kick, cx - 5.5 * k, cx + 5.5 * k, neck + 28 + kick, cx - 7.0 * k, cx + 7.0 * k, foil)
+    c.trap(neck + kick, cx - 6.5 * k, cx + 6.5 * k, neck + 5 + kick, cx - 6.5 * k, cx + 6.5 * k, shade(foil, 1.2))
+    c.trap(neck + 58 + kick, cx - 22.5 * k, cx + 22.5 * k, 108, cx - 24.5 * k, cx + 24.5 * k, hex(0xf2e4c4))
+    c.rect((cx - 16.0 * k).to_i32(), neck + 62 + kick, (32.0 * k).to_i32(), 2, hex(0x8e0f1c))
+    c.ell(cx, (neck + 72 + kick).to_f32(), 6.0 * k, 5.0 * k, hex(0xb0162c))
+    for y in neck + 50 + kick..108 { c.put((cx - 17.0 * k).to_i32(), y, hex(0xd8f0d0)) }
+    if !fire {
+        c.ell(cx, neck.to_f32() - 1.0, 5.0 * k, 4.6 * k, hex(0xd9a868))
+        c.disc(cx, neck.to_f32() - 3.0, 4.0 * k, 2.0 * k, hex(0xf2d3a0))
+    }
+    let left: i32 = (cx + 8.0 * k).to_i32()
+    for i: i32 in 0..4 { c.limb(cx + 21.0 * k, 79.0 + kick.to_f32() + i.to_f32() * 6.5, left.to_f32(), 77.0 + kick.to_f32() + i.to_f32() * 6.5, 3.4, hex(0xe0a57e)) }
+    c.rim(INK)
+    if fire {
+        for i: i32 in 0..(if big { 30 } else { 16 }) {
+            let a: f32 = hf(i, 21) * 3.1 - 3.1
+            let d: f32 = hf(i, 22) * 14.0 * k
+            let r: f32 = 2.0 + hf(i, 23) * 4.0 * k
+            c.disc(cx + std.f32.cos(a) * d, neck.to_f32() + 2.0 + std.f32.sin(a) * d * 1.1, r, r, if i % 3 == 0 { hex(0xffe9b0) } else { hex(0xffffff) })
+        }
+    }
+    c
+}
+
+/// Idle and firing frames of both weapons, one after the other.
+pub fn make_guns() -> Vec<u32> {
+    let v: Vec<u32> = []
+    for k: i32 in 0..4 {
+        let c: Cv = gun(k >= 2, k % 2 == 1)
+        for i in 0..c.px.len() { v.push(c.px[i]) }
+    }
+    v
+}

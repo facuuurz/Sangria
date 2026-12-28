@@ -1,0 +1,47 @@
+/// Development only: lets the bot drive a frame.
+namespace sg
+
+pub struct Rig { pub g: Game, pub b: Bot }
+
+@export("sg_dev_open")
+pub fn sg_dev_open(seed: u32, diff: i32, level: i32) -> u64 {
+    let g: Game = Game.new(seed)
+    g.diff = diff
+    g.begin()
+    if level > 0 {
+        g.mag = true
+        g.ammo = 60
+        g.enter(level)
+    }
+    std.hot.box_new<Rig>(Rig { g: move g, b: Bot.new() })
+}
+
+@export("sg_dev_frame")
+pub fn sg_dev_frame(h: u64, dt: f32, paint: u32, mut out: [u32]) -> u32 {
+    let .Some(r) = std.hot.try_box_take<Rig>(h) else { return 0 }
+    r.g.ev = 0
+    let i: Input = r.b.think(r.g, dt)
+    r.g.step(i)
+    if paint != 0 { r.g.draw(mut out) }
+    let ev: u32 = r.g.ev
+    let _ = std.hot.try_box_put<Rig>(h, move r)
+    ev
+}
+
+@export("sg_dev_info")
+pub fn sg_dev_info(h: u64, w: u32) -> i32 {
+    let .Some(r) = std.hot.try_box_take<Rig>(h) else { return -1 }
+    let v: i32 = if w == 0 { r.g.state } else if w == 1 { r.g.level } else if w == 2 { r.g.hp } else if w == 3 { r.g.ammo } else if w == 4 { r.g.kills } else if w == 5 { r.g.kill_n } else if w == 6 { (r.g.px * 100.0).to_i32() } else if w == 7 { (r.g.py * 100.0).to_i32() } else if w == 8 { if r.g.key { 1 } else { 0 } } else if w == 9 { r.g.time.to_i32() } else if w == 10 { r.g.found } else { r.g.score }
+    let _ = std.hot.try_box_put<Rig>(h, move r)
+    v
+}
+
+@export("sg_dev_foe")
+pub fn sg_dev_foe(h: u64, i: u32, w: u32) -> i32 {
+    let .Some(r) = std.hot.try_box_take<Rig>(h) else { return -1 }
+    let e: Enemy = r.g.en[i.to_u64()]
+    let c: i32 = cell(e.x, e.y)
+    let v: i32 = if w == 0 { (e.x * 100.0).to_i32() } else if w == 1 { (e.y * 100.0).to_i32() } else if w == 2 { e.act } else if w == 3 { e.hp } else if w == 4 { r.g.flow[c.to_u64()] } else if w == 5 { if r.g.sees(r.g.px, r.g.py, e.x, e.y) { 1 } else { 0 } } else { e.kind }
+    let _ = std.hot.try_box_put<Rig>(h, move r)
+    v
+}
