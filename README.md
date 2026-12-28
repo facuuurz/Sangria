@@ -10,7 +10,7 @@ Engine, art, levels, sounds and music all come from code: there are no image or 
 
 ## Jugar / Play
 
-Abrí `web/index.html` en el navegador. / Open `web/index.html` in a browser.
+**https://sangria-gamma.vercel.app**
 
 WASD, mouse, `1` y `2` botellas, `M` mapa, `P` pausa.
 
